@@ -147,9 +147,10 @@ model QuizAttempt {
   quiz            Quiz      @relation(fields: [quizId], references: [id], onDelete: Cascade)
   status          String    @default("IN_PROGRESS") // "IN_PROGRESS" | "SUBMITTED"
   gradingStatus   String    @default("AUTO_GRADED") // "AUTO_GRADED" | "PENDING_REVIEW" | "GRADED"
-  answersJson     String    @default("{}") // MCQ: "A".."D" | ESSAY: { text, fileUrl, imageDataUrl, fileName }
-  essayScoresJson String    @default("{}") // { [questionId]: { score: number, comment?: string } }
-  teacherFeedback String    @default("")
+  answersJson      String    @default("{}") // MCQ: "A".."D" | ESSAY: { text, fileUrl, imageDataUrl, fileName }
+  essayScoresJson  String    @default("{}") // { [questionId]: { score: number, comment?: string } }
+  submissionPdfUrl String    @default("") // Link 1 file PDF tổng hợp toàn bộ bài làm trên Google Drive
+  teacherFeedback  String    @default("")
   score           Float     @default(0)
   correctCount    Int       @default(0)
   totalQuestions  Int       @default(0)

@@ -5,6 +5,7 @@ import { requireAuth } from "@/lib/auth-guard";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
+import { extractDriveFileId, getDrivePreviewUrl } from "@/lib/gdrive";
 import {
   formatDateTimeVN,
   formatDuration,
@@ -112,6 +113,35 @@ export default async function StudentAttemptReviewPage({
             </div>
           </div>
         </div>
+
+        {/* File PDF tổng hợp cả đề trên Google Drive */}
+        {attempt.submissionPdfUrl && (() => {
+          const pdfDriveId = extractDriveFileId(attempt.submissionPdfUrl);
+          return (
+            <section className="rounded-2xl border border-[#2F5D50]/30 bg-white p-5 shadow-xs space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-literary text-base font-bold text-[#2F5D50]">
+                  Bản lưu PDF tổng hợp bài làm của bạn
+                </h2>
+                <a
+                  href={attempt.submissionPdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#2F5D50] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#244A3F]"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" /> Mở / Tải PDF
+                </a>
+              </div>
+              {pdfDriveId && (
+                <iframe
+                  src={getDrivePreviewUrl(pdfDriveId)}
+                  title="Xem trước bài làm PDF"
+                  className="h-96 w-full rounded-xl border border-[#D8CEC0] bg-[#FAF7F2]"
+                />
+              )}
+            </section>
+          );
+        })()}
 
         {/* Nhận xét chung của giáo viên */}
         {attempt.teacherFeedback && (

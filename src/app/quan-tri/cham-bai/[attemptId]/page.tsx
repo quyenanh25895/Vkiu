@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { gradeEssayAttempt } from "@/app/quan-tri/actions";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
+import { extractDriveFileId, getDrivePreviewUrl } from "@/lib/gdrive";
 import { formatDateTimeVN, formatDuration, groupQuestionsBySection } from "@/lib/utils";
 import {
   ArrowLeft,
@@ -81,6 +82,39 @@ export default async function TeacherGradeAttemptPage({
           </div>
         </div>
       </div>
+
+      {attempt.submissionPdfUrl && (() => {
+        const pdfDriveId = extractDriveFileId(attempt.submissionPdfUrl);
+        return (
+          <section className="rounded-2xl border-2 border-[#2F5D50]/30 bg-white p-5 shadow-xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-literary text-base font-bold text-[#2F5D50]">
+                  File PDF Bài làm tổng hợp cả đề (Google Drive)
+                </h2>
+                <p className="text-xs text-[#6B635B]">
+                  Toàn bộ chữ gõ, đáp án trắc nghiệm, ảnh chụp viết tay và file PDF học sinh gửi đã được gộp chung vào 1 file duy nhất.
+                </p>
+              </div>
+              <a
+                href={attempt.submissionPdfUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#2F5D50] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#244A3F]"
+              >
+                <ExternalLink className="h-3.5 w-3.5" /> Mở PDF trên Google Drive
+              </a>
+            </div>
+            {pdfDriveId && (
+              <iframe
+                src={getDrivePreviewUrl(pdfDriveId)}
+                title="Xem trước bài làm tổng hợp PDF"
+                className="h-[540px] w-full rounded-xl border border-[#D8CEC0] bg-[#FAF7F2]"
+              />
+            )}
+          </section>
+        );
+      })()}
 
       {attempt.quiz.passageMarkdown.trim() && (
         <section className="rounded-2xl border border-[#E8E1D5] bg-[#FFFDF9] p-5 shadow-xs">
@@ -175,17 +209,29 @@ export default async function TeacherGradeAttemptPage({
                           </p>
                         )}
 
-                        {essayAns.fileUrl && (
-                          <a
-                            href={essayAns.fileUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[#2F5D50] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#244A3F]"
-                          >
-                            <ExternalLink className="h-3.5 w-3.5" />
-                            Mở file bài làm học sinh gửi
-                          </a>
-                        )}
+                        {essayAns.fileUrl && (() => {
+                          const driveId = extractDriveFileId(essayAns.fileUrl);
+                          return (
+                            <div className="mt-3 space-y-2">
+                              <a
+                                href={essayAns.fileUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-[#2F5D50] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#244A3F]"
+                              >
+                                <ExternalLink className="h-3.5 w-3.5" />
+                                Mở file bài làm: {essayAns.fileName || "Xem trên Google Drive"}
+                              </a>
+                              {driveId && (
+                                <iframe
+                                  src={getDrivePreviewUrl(driveId)}
+                                  title={`Xem trước bài làm câu ${globalIndex + 1}`}
+                                  className="h-96 w-full rounded-xl border border-[#D8CEC0] bg-white"
+                                />
+                              )}
+                            </div>
+                          );
+                        })()}
 
                         {essayAns.imageDataUrl && (
                           <div className="mt-3">

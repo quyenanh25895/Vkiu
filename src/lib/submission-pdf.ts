@@ -1,0 +1,427 @@
+import fs from "fs";
+import path from "path";
+import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import fontkit from "@pdf-lib/fontkit";
+import { formatDateTimeVN, groupQuestionsBySection } from "@/lib/utils";
+
+export interface EssayAnswerPayload {
+  text?: string;
+  fileUrl?: string;
+  imageDataUrl?: string;
+  pdfDataUrl?: string;
+  fileName?: string;
+}
+
+export type AnyAnswerPayload = "A" | "B" | "C" | "D" | EssayAnswerPayload;
+
+export interface BuildSubmissionPdfInput {
+  quizTitle: string;
+  studentName: string;
+  studentUsername: string;
+  gradeLabel: string;
+  classLabel: string;
+  submittedAt: Date;
+  questions: Array<{
+    id: string;
+    order: number;
+    sectionTitle: string;
+    sectionPassage: string;
+    questionType: string;
+    maxScore: number;
+    contentMarkdown: string;
+    correctOption: string;
+  }>;
+  answers: Record<string, AnyAnswerPayload>;
+}
+
+const A4_WIDTH = 595.28;
+const A4_HEIGHT = 841.89;
+const MARGIN = 48;
+const CONTENT_WIDTH = A4_WIDTH - MARGIN * 2;
+
+let cachedRegularFont: Uint8Array | null = null;
+let cachedBoldFont: Uint8Array | null = null;
+
+function loadFontBytes() {
+  if (!cachedRegularFont) {
+    cachedRegularFont = fs.readFileSync(
+      path.join(process.cwd(), "src/assets/fonts/BeVietnamPro-Regular.ttf")
+    );
+  }
+  if (!cachedBoldFont) {
+    cachedBoldFont = fs.readFileSync(
+      path.join(process.cwd(), "src/assets/fonts/BeVietnamPro-Bold.ttf")
+    );
+  }
+  return { regular: cachedRegularFont, bold: cachedBoldFont };
+}
+
+function cleanMarkdownForPdf(text: string): string {
+  return text
+    .replace(/\r\n/g, "\n")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/\*(.*?)\*/g, "$1")
+    .replace(/^>\s?/gm, "")
+    .trim();
+}
+
+function wrapText(text: string, font: PDFFont, fontSize: number, maxWidth: number): string[] {
+  const result: string[] = [];
+  const paragraphs = text.replace(/\r\n/g, "\n").split("\n");
+
+  for (const para of paragraphs) {
+    if (!para.trim()) {
+      result.push("");
+      continue;
+    }
+    const words = para.split(/\s+/);
+    let current = "";
+
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      let width = 0;
+      try {
+        width = font.widthOfTextAtSize(candidate, fontSize);
+      } catch {
+        width = candidate.length * fontSize * 0.55;
+      }
+
+      if (width <= maxWidth) {
+        current = candidate;
+      } else {
+        if (current) result.push(current);
+        current = word;
+      }
+    }
+    if (current) result.push(current);
+  }
+
+  return result;
+}
+
+function parseDataUrl(dataUrl: string): { mime: string; bytes: Uint8Array } | null {
+  const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+  if (!match) return null;
+  return {
+    mime: match[1].toLowerCase(),
+    bytes: Uint8Array.from(Buffer.from(match[2], "base64")),
+  };
+}
+
+export async function buildConsolidatedSubmissionPdf(
+  input: BuildSubmissionPdfInput
+): Promise<Uint8Array> {
+  const pdfDoc = await PDFDocument.create();
+  pdfDoc.registerFontkit(fontkit);
+
+  const fontBytes = loadFontBytes();
+  const fontRegular = await pdfDoc.embedFont(fontBytes.regular, { subset: true });
+  const fontBold = await pdfDoc.embedFont(fontBytes.bold, { subset: true });
+
+  let page: PDFPage = pdfDoc.addPage([A4_WIDTH, A4_HEIGHT]);
+  let cursorY = A4_HEIGHT - MARGIN;
+
+  const ensureSpace = (neededHeight: number) => {
+    if (cursorY - neededHeight < MARGIN) {
+      page = pdfDoc.addPage([A4_WIDTH, A4_HEIGHT]);
+      cursorY = A4_HEIGHT - MARGIN;
+    }
+  };
+
+  const drawLines = (
+    text: string,
+    opts: {
+      font?: PDFFont;
+      size?: number;
+      color?: ReturnType<typeof rgb>;
+      indent?: number;
+      lineGap?: number;
+    } = {}
+  ) => {
+    const font = opts.font ?? fontRegular;
+    const size = opts.size ?? 11;
+    const color = opts.color ?? rgb(0.12, 0.14, 0.13);
+    const indent = opts.indent ?? 0;
+    const lineHeight = size + (opts.lineGap ?? 5);
+    const lines = wrapText(text, font, size, CONTENT_WIDTH - indent);
+
+    for (const line of lines) {
+      ensureSpace(lineHeight);
+      if (line) {
+        try {
+          page.drawText(line, {
+            x: MARGIN + indent,
+            y: cursorY - size,
+            size,
+            font,
+            color,
+          });
+        } catch {
+          // Bỏ qua ký tự emoji đặc biệt ngoài bảng mã TTF nếu có
+          const safeLine = line.replace(/[^\p{L}\p{N}\p{P}\p{Z}]/gu, "");
+          if (safeLine) {
+            page.drawText(safeLine, {
+              x: MARGIN + indent,
+              y: cursorY - size,
+              size,
+              font,
+              color,
+            });
+          }
+        }
+      }
+      cursorY -= lineHeight;
+    }
+  };
+
+  // === TIÊU ĐỀ BÀI LÀM ===
+  drawLines("BÀI LÀM TỔNG HỢP — LỚP NGỮ VĂN", {
+    font: fontBold,
+    size: 10,
+    color: rgb(0.61, 0.23, 0.18),
+  });
+  cursorY -= 2;
+  drawLines(input.quizTitle, {
+    font: fontBold,
+    size: 15,
+    color: rgb(0.12, 0.14, 0.13),
+    lineGap: 6,
+  });
+  cursorY -= 4;
+  drawLines(
+    `Học sinh: ${input.studentName} (@${input.studentUsername})   |   ${input.gradeLabel} - ${input.classLabel}`,
+    { size: 10, color: rgb(0.35, 0.32, 0.29) }
+  );
+  drawLines(`Thời điểm nộp bài: ${formatDateTimeVN(input.submittedAt)}`, {
+    size: 10,
+    color: rgb(0.35, 0.32, 0.29),
+  });
+
+  cursorY -= 6;
+  page.drawLine({
+    start: { x: MARGIN, y: cursorY },
+    end: { x: A4_WIDTH - MARGIN, y: cursorY },
+    thickness: 1,
+    color: rgb(0.85, 0.81, 0.75),
+  });
+  cursorY -= 14;
+
+  // === TỪNG PHẦN & TỪNG CÂU HỎI ===
+  const sections = groupQuestionsBySection(input.questions);
+
+  for (const group of sections) {
+    if (group.sectionTitle) {
+      ensureSpace(26);
+      drawLines(group.sectionTitle, {
+        font: fontBold,
+        size: 12,
+        color: rgb(0.61, 0.23, 0.18),
+      });
+      cursorY -= 4;
+    }
+
+    for (let localIdx = 0; localIdx < group.items.length; localIdx++) {
+      const { question: q, globalIndex } = group.items[localIdx];
+      const num = group.sectionTitle ? localIdx + 1 : globalIndex + 1;
+      const ans = input.answers[q.id];
+
+      ensureSpace(40);
+      drawLines(
+        `Câu ${num} (${q.questionType === "ESSAY" ? "Tự luận" : "Trắc nghiệm"} - ${q.maxScore} điểm):`,
+        {
+          font: fontBold,
+          size: 11,
+          color: rgb(0.18, 0.36, 0.31),
+        }
+      );
+      drawLines(cleanMarkdownForPdf(q.contentMarkdown), {
+        size: 10.5,
+        color: rgb(0.25, 0.23, 0.2),
+        indent: 8,
+      });
+      cursorY -= 3;
+
+      if (q.questionType === "MCQ") {
+        const picked = typeof ans === "string" ? ans : "Chưa chọn";
+        const status =
+          typeof ans === "string" && ans === q.correctOption
+            ? "Chính xác"
+            : `Chưa đúng (Đáp án: ${q.correctOption})`;
+        drawLines(`→ Trả lời: ${picked}   [${status}]`, {
+          font: fontBold,
+          size: 10.5,
+          indent: 12,
+          color:
+            typeof ans === "string" && ans === q.correctOption
+              ? rgb(0.18, 0.36, 0.31)
+              : rgb(0.72, 0.18, 0.15),
+        });
+      } else {
+        const essay: EssayAnswerPayload =
+          typeof ans === "object" && ans !== null ? ans : {};
+
+        if (essay.text && essay.text.trim()) {
+          drawLines("Bài viết của học sinh:", {
+            font: fontBold,
+            size: 10,
+            indent: 10,
+            color: rgb(0.35, 0.32, 0.29),
+          });
+          drawLines(essay.text.trim(), {
+            size: 10.5,
+            indent: 12,
+            color: rgb(0.1, 0.1, 0.1),
+          });
+        }
+
+        if (essay.fileUrl && essay.fileUrl.trim()) {
+          drawLines(`Link file đính kèm: ${essay.fileUrl.trim()}`, {
+            size: 9.5,
+            indent: 12,
+            color: rgb(0.18, 0.36, 0.31),
+          });
+        }
+
+        // Nhúng ảnh chụp bài viết tay vào thẳng file PDF tổng hợp
+        if (essay.imageDataUrl) {
+          const parsed = parseDataUrl(essay.imageDataUrl);
+          if (parsed) {
+            try {
+              const embedded = parsed.mime.includes("png")
+                ? await pdfDoc.embedPng(parsed.bytes)
+                : await pdfDoc.embedJpg(parsed.bytes);
+
+              const maxImgWidth = CONTENT_WIDTH - 16;
+              const maxImgHeight = 420;
+              const scale = Math.min(
+                1,
+                maxImgWidth / embedded.width,
+                maxImgHeight / embedded.height
+              );
+              const drawW = embedded.width * scale;
+              const drawH = embedded.height * scale;
+
+              ensureSpace(drawH + 20);
+              page.drawImage(embedded, {
+                x: MARGIN + 8,
+                y: cursorY - drawH,
+                width: drawW,
+                height: drawH,
+              });
+              cursorY -= drawH + 12;
+            } catch {
+              drawLines("[Không thể nhúng ảnh đính kèm]", {
+                size: 9.5,
+                indent: 12,
+                color: rgb(0.7, 0.2, 0.2),
+              });
+            }
+          }
+        }
+
+        // Ghép toàn bộ trang từ file PDF học sinh đính kèm vào chung 1 file PDF tổng hợp
+        if (essay.pdfDataUrl) {
+          const parsed = parseDataUrl(essay.pdfDataUrl);
+          if (parsed) {
+            try {
+              drawLines(
+                `(Kèm các trang PDF bài làm: ${essay.fileName || "bai-lam.pdf"} ở trang tiếp theo)`,
+                { size: 9.5, indent: 12, color: rgb(0.18, 0.36, 0.31) }
+              );
+              const attachedPdf = await PDFDocument.load(parsed.bytes, {
+                ignoreEncryption: true,
+              });
+              const copiedPages = await pdfDoc.copyPages(
+                attachedPdf,
+                attachedPdf.getPageIndices()
+              );
+              for (const cp of copiedPages) {
+                pdfDoc.addPage(cp);
+              }
+              // Sau khi ghép trang PDF ngoài, tạo trang mới sạch để viết câu kế tiếp
+              page = pdfDoc.addPage([A4_WIDTH, A4_HEIGHT]);
+              cursorY = A4_HEIGHT - MARGIN;
+            } catch {
+              drawLines("[Không thể ghép file PDF đính kèm]", {
+                size: 9.5,
+                indent: 12,
+                color: rgb(0.7, 0.2, 0.2),
+              });
+            }
+          }
+        }
+
+        if (!essay.text?.trim() && !essay.fileUrl?.trim() && !essay.imageDataUrl && !essay.pdfDataUrl) {
+          drawLines("(Học sinh chưa trả lời câu này)", {
+            size: 10,
+            indent: 12,
+            color: rgb(0.55, 0.52, 0.48),
+          });
+        }
+      }
+
+      cursorY -= 10;
+    }
+  }
+
+  return pdfDoc.save();
+}
+
+function sanitizeName(name: string, fallback: string): string {
+  const cleaned = name
+    .replace(/[\\/:*?"<>|]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 90);
+  return cleaned || fallback;
+}
+
+export async function uploadConsolidatedPdfToDrive(options: {
+  pdfBytes: Uint8Array;
+  gradeFolder: string;
+  classFolder: string;
+  examTitle: string;
+  studentName: string;
+  studentUsername: string;
+}): Promise<{ viewUrl: string; fileId: string } | null> {
+  const webhookUrl = process.env.DRIVE_UPLOAD_WEBHOOK_URL?.trim();
+  const webhookSecret = process.env.DRIVE_UPLOAD_SECRET?.trim();
+  if (!webhookUrl || !webhookSecret) return null;
+
+  const examFolder = sanitizeName(options.examTitle, "De-luyen-tap");
+  const safeStudent = sanitizeName(options.studentName, options.studentUsername);
+  const timeTag = new Date()
+    .toISOString()
+    .replace(/[-:T]/g, "")
+    .slice(0, 12);
+  const fileName = `${safeStudent} - ${timeTag}.pdf`;
+
+  const res = await fetch(webhookUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      secret: webhookSecret,
+      folderPath: [
+        sanitizeName(options.gradeFolder, "Chưa phân khối"),
+        sanitizeName(options.classFolder, "Chưa phân lớp"),
+        examFolder,
+      ],
+      fileName,
+      mimeType: "application/pdf",
+      base64Data: Buffer.from(options.pdfBytes).toString("base64"),
+    }),
+    redirect: "follow",
+  });
+
+  const text = await res.text();
+  try {
+    const data = JSON.parse(text) as { ok?: boolean; viewUrl?: string; fileId?: string };
+    if (data.ok && data.viewUrl && data.fileId) {
+      return { viewUrl: data.viewUrl, fileId: data.fileId };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}

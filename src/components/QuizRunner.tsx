@@ -13,6 +13,7 @@ import {
   ExternalLink,
   FileText,
   Link2,
+  Loader2,
   RotateCcw,
   Send,
   Trash2,
@@ -38,6 +39,7 @@ export interface EssayAnswer {
   text?: string;
   fileUrl?: string;
   imageDataUrl?: string;
+  pdfDataUrl?: string;
   fileName?: string;
 }
 
@@ -56,6 +58,7 @@ interface ReviewItem {
 
 interface GradedResult {
   gradingStatus: string;
+  submissionPdfUrl?: string;
   score: number;
   correctCount: number;
   totalQuestions: number;
@@ -97,7 +100,8 @@ function isQuestionAnswered(val?: AnswerValue): boolean {
   return Boolean(
     (val.text && val.text.trim().length > 0) ||
       (val.fileUrl && val.fileUrl.trim().length > 0) ||
-      val.imageDataUrl
+      val.imageDataUrl ||
+      val.pdfDataUrl
   );
 }
 
@@ -156,6 +160,7 @@ export function QuizRunner({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<GradedResult | null>(null);
   const [showPassage, setShowPassage] = useState(true);
+  const [uploadingQId, setUploadingQId] = useState<string | null>(null);
 
   const autoSubmittedRef = useRef(false);
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -170,10 +175,24 @@ export function QuizRunner({
       setSaveState("saving");
       autosaveTimerRef.current = setTimeout(async () => {
         try {
+          // Khi lưu nháp chỉ gửi text + fileUrl + ảnh (không gửi PDF base64 lớn trong mỗi lần autosave)
+          const lightAnswers: Record<string, AnswerValue> = {};
+          for (const [k, v] of Object.entries(nextAnswers)) {
+            if (typeof v === "string") {
+              lightAnswers[k] = v;
+            } else {
+              lightAnswers[k] = {
+                text: v.text,
+                fileUrl: v.fileUrl,
+                imageDataUrl: v.imageDataUrl,
+                fileName: v.fileName,
+              };
+            }
+          }
           const res = await fetch(`/api/quizzes/${quizId}/autosave`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ attemptId: currentAttemptId, answers: nextAnswers }),
+            body: JSON.stringify({ attemptId: currentAttemptId, answers: lightAnswers }),
           });
           if (res.ok) {
             setSaveState("saved");
@@ -287,21 +306,55 @@ export function QuizRunner({
     updateAnswer(questionId, { ...base, ...patch });
   }
 
-  async function handleEssayPhotoChange(
+  async function handleEssayFileChange(
     questionId: string,
+    _questionLabel: string,
     e: React.ChangeEvent<HTMLInputElement>
   ) {
     const file = e.target.files?.[0];
     if (!file) return;
     setError(null);
+    setUploadingQId(questionId);
+
     try {
-      const dataUrl = await compressImageToDataUrl(file);
-      updateEssayField(questionId, {
-        imageDataUrl: dataUrl,
-        fileName: file.name,
-      });
+      // Giữ ảnh/PDF tạm trong bài làm; khi bấm "Nộp bài", server sẽ tổng hợp TẤT CẢ thành 1 file PDF duy nhất đẩy lên Drive!
+      if (file.type.startsWith("image/")) {
+        const dataUrl = await compressImageToDataUrl(file);
+        updateEssayField(questionId, {
+          imageDataUrl: dataUrl,
+          pdfDataUrl: undefined,
+          fileName: file.name,
+        });
+        return;
+      }
+
+      if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+        if (file.size > 4 * 1024 * 1024) {
+          setError("File PDF đính kèm mỗi câu tối đa 4 MB.");
+          return;
+        }
+        const pdfDataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error("Không đọc được file PDF."));
+          reader.onload = () => resolve(String(reader.result));
+          reader.readAsDataURL(file);
+        });
+        updateEssayField(questionId, {
+          pdfDataUrl,
+          imageDataUrl: undefined,
+          fileName: file.name,
+        });
+        return;
+      }
+
+      setError(
+        "Để tự động gộp vào 1 file PDF duy nhất, vui lòng chọn Ảnh chụp (.jpg/.png) hoặc file .PDF (hoặc dán link Google Drive/Docs vào ô bên cạnh)."
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không thể xử lý ảnh.");
+      setError(err instanceof Error ? err.message : "Không thể xử lý tệp bài làm.");
+    } finally {
+      setUploadingQId(null);
+      e.target.value = "";
     }
   }
 
@@ -346,6 +399,20 @@ export function QuizRunner({
                 Đúng <strong>{result.correctCount}/{result.totalQuestions}</strong> câu hỏi
               </p>
             </>
+          )}
+
+          {result.submissionPdfUrl && (
+            <div className="mt-4">
+              <a
+                href={result.submissionPdfUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#2F5D50] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#244A3F]"
+              >
+                <ExternalLink className="h-4 w-4" />
+                Xem file PDF bài làm tổng hợp (Google Drive)
+              </a>
+            </div>
           )}
 
           {result.lateLocked && (
@@ -736,16 +803,32 @@ export function QuizRunner({
 
                       <div className="rounded-xl border border-dashed border-[#D4C8B8] bg-[#FAF7F2] p-3.5 space-y-2.5">
                         <p className="text-xs font-semibold text-[#4A433C]">
-                          Hoặc nộp bài viết tay / file đáp án:
+                          Hoặc nộp bài viết tay / file đáp án (Ảnh, PDF, Word):
                         </p>
                         <div className="flex flex-col gap-2 sm:flex-row">
                           <label className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#2F5D50] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#244A3F]">
-                            <Camera className="h-4 w-4" />
-                            Chụp / Tải ảnh bài làm
+                            {uploadingQId === q.id ? (
+                              <>
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                                Đang tải lên Drive...
+                              </>
+                            ) : (
+                              <>
+                                <Camera className="h-4 w-4" />
+                                Chụp ảnh / Tải file (PDF, Word)
+                              </>
+                            )}
                             <input
                               type="file"
-                              accept="image/*"
-                              onChange={(e) => void handleEssayPhotoChange(q.id, e)}
+                              accept="image/*,.pdf"
+                              disabled={uploadingQId === q.id}
+                              onChange={(e) =>
+                                void handleEssayFileChange(
+                                  q.id,
+                                  String(group.sectionTitle ? localIdx + 1 : globalIndex + 1),
+                                  e
+                                )
+                              }
                               className="hidden"
                             />
                           </label>
@@ -763,6 +846,52 @@ export function QuizRunner({
                             />
                           </div>
                         </div>
+
+                        {essayVal.pdfDataUrl && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2F5D50]/25 bg-[#EDF5F2] px-3 py-2 text-xs text-[#2F5D50]">
+                            <span className="font-semibold">
+                              📄 Đã đính kèm PDF: {essayVal.fileName || "bai-lam.pdf"} (sẽ gộp chung vào 1 file PDF khi nộp bài)
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateEssayField(q.id, {
+                                  pdfDataUrl: undefined,
+                                  fileName: undefined,
+                                })
+                              }
+                              className="text-red-600 hover:underline"
+                            >
+                              Gỡ bỏ
+                            </button>
+                          </div>
+                        )}
+
+                        {essayVal.fileUrl && !essayVal.imageDataUrl && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2F5D50]/25 bg-[#EDF5F2] px-3 py-2 text-xs text-[#2F5D50]">
+                            <a
+                              href={essayVal.fileUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 font-semibold hover:underline"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                              Đã đính kèm: {essayVal.fileName || "File bài làm trên Google Drive"}
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateEssayField(q.id, {
+                                  fileUrl: "",
+                                  fileName: undefined,
+                                })
+                              }
+                              className="text-red-600 hover:underline"
+                            >
+                              Gỡ bỏ
+                            </button>
+                          </div>
+                        )}
 
                         {essayVal.imageDataUrl && (
                           <div className="relative inline-block">
