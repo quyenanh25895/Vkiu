@@ -1,0 +1,192 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import {
+  importQuestionsCsv,
+  updateQuizPassage,
+} from "@/app/quan-tri/actions";
+import { BulkQuestionImporter } from "@/components/BulkQuestionImporter";
+import { AiExamImporter } from "@/components/AiExamImporter";
+import { QuestionForm } from "@/components/QuestionForm";
+import { EditableSectionHeader } from "@/components/EditableSectionHeader";
+import { EditableQuestionCard } from "@/components/EditableQuestionCard";
+import { groupQuestionsBySection } from "@/lib/utils";
+import { ArrowLeft, BookOpenText, Save, Upload } from "lucide-react";
+
+export const dynamic = "force-dynamic";
+
+export default async function AdminQuizDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+
+  const quiz = await prisma.quiz.findUnique({
+    where: { id },
+    include: {
+      course: true,
+      questions: { orderBy: { order: "asc" } },
+    },
+  });
+
+  if (!quiz) notFound();
+
+  const totalMaxScore = quiz.questions.reduce((acc, q) => acc + q.maxScore, 0);
+
+  const csvTemplateDataUri =
+    "data:text/csv;charset=utf-8," +
+    encodeURIComponent(
+      "content,optionA,optionB,optionC,optionD,correctOption,explanation,imageUrl\n" +
+        '"Tác giả của Truyện Kiều là ai?","Nguyễn Trãi","Nguyễn Du","Hồ Xuân Hương","Nguyễn Đình Chiểu","B","Nguyễn Du là đại thi hào dân tộc, tác giả kiệt tác Truyện Kiều.",""\n'
+    );
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <Link
+          href="/quan-tri/de-thi"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#9B3B2E] hover:underline"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" /> Quay lại danh sách đề
+        </Link>
+        <h1 className="font-literary mt-2 text-2xl font-bold text-[#1F2421]">
+          {quiz.title}
+        </h1>
+        <p className="mt-1 text-sm text-[#6B635B]">
+          Thời gian: {quiz.durationMinutes} phút • Tối đa {quiz.maxAttempts} lần làm • Hiện có{" "}
+          <strong>{quiz.questions.length} câu hỏi</strong> (Tổng thang điểm:{" "}
+          <strong>{totalMaxScore} điểm</strong>)
+        </p>
+      </div>
+
+      {/* AI Gemini bóc câu hỏi & ngữ liệu từ Word / PDF / Ảnh thẳng vào đề này */}
+      <AiExamImporter targetQuizId={quiz.id} compact />
+
+      {/* Ngữ liệu Đọc hiểu chung cho cả đề */}
+      <section className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs">
+        <h2 className="font-literary flex items-center gap-2 text-lg font-bold text-[#1F2421]">
+          <BookOpenText className="h-5 w-5 text-[#9B3B2E]" />
+          Ngữ liệu Đọc hiểu chung của đề (Thơ / Văn bản trích dẫn)
+        </h2>
+        <p className="mt-1 text-xs text-[#6B635B]">
+          Ngữ liệu này sẽ hiển thị nổi bật ở đầu trang làm bài để học sinh đọc và trả lời các câu hỏi Đọc hiểu / Làm văn bên dưới.
+        </p>
+        <form action={updateQuizPassage} className="mt-3 space-y-3">
+          <input type="hidden" name="quizId" value={quiz.id} />
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="text-xs font-semibold text-[#4A433C]">Loại đề:</label>
+            <select
+              name="examType"
+              defaultValue={quiz.examType}
+              className="rounded-xl border border-[#D8CEC0] bg-white px-3 py-1.5 text-xs font-semibold"
+            >
+              <option value="ESSAY">Đọc hiểu / Tự luận Ngữ văn</option>
+              <option value="MIXED">Kết hợp (Đọc hiểu Tự luận + Trắc nghiệm)</option>
+              <option value="MCQ">Chỉ Trắc nghiệm</option>
+            </select>
+          </div>
+          <textarea
+            name="passageMarkdown"
+            rows={6}
+            defaultValue={quiz.passageMarkdown}
+            placeholder="Dán đoạn thơ, văn bản đọc hiểu (hỗ trợ Markdown: > trích dẫn, *in nghiêng*, **in đậm**)..."
+            className="w-full rounded-xl border border-[#D8CEC0] bg-[#FAF7F2] p-3 text-sm focus:border-[#9B3B2E] focus:bg-white focus:outline-none"
+          />
+          <button
+            type="submit"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#1F2421] px-4 py-2 text-xs font-semibold text-white hover:bg-[#3A332C]"
+          >
+            <Save className="h-3.5 w-3.5" /> Lưu Ngữ liệu đọc hiểu
+          </button>
+        </form>
+      </section>
+
+      {/* Form thêm từng câu hỏi (Tự luận hoặc Trắc nghiệm) & Nhập CSV */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        <QuestionForm
+          quizId={quiz.id}
+          defaultType={quiz.examType === "MCQ" ? "MCQ" : "ESSAY"}
+        />
+
+        <section className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs">
+          <h2 className="font-literary flex items-center gap-2 text-lg font-bold text-[#1F2421]">
+            <Upload className="h-5 w-5 text-[#2F5D50]" />
+            Nhập trắc nghiệm (CSV)
+          </h2>
+          <p className="mt-2 text-xs leading-relaxed text-[#544C44]">
+            Tải file CSV mẫu để nhập nhanh hàng loạt câu trắc nghiệm từ Excel/Google Sheets.
+          </p>
+          <a
+            href={csvTemplateDataUri}
+            download="mau-nhap-cau-hoi.csv"
+            className="mt-3 inline-block rounded-lg border border-[#2F5D50]/30 bg-[#EDF5F2] px-3 py-1.5 text-xs font-semibold text-[#2F5D50] hover:bg-[#DCECE6]"
+          >
+            ↓ Tải file CSV mẫu
+          </a>
+
+          <form action={importQuestionsCsv} className="mt-4 space-y-3">
+            <input type="hidden" name="quizId" value={quiz.id} />
+            <input
+              type="file"
+              name="csvFile"
+              accept=".csv,text/csv"
+              required
+              className="block w-full text-xs text-[#544C44] file:mr-3 file:rounded-lg file:border-0 file:bg-[#F3ECE1] file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[#3A332C]"
+            />
+            <button
+              type="submit"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#2F5D50] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#244A3F]"
+            >
+              <Upload className="h-4 w-4" /> Nhập câu hỏi từ CSV
+            </button>
+          </form>
+        </section>
+      </div>
+
+      {/* Nhập nhanh hàng loạt bằng Copy-Paste / Word / PDF / Ảnh */}
+      <BulkQuestionImporter quizId={quiz.id} />
+
+      {/* Danh sách câu hỏi hiện có — gom gọn từng đề con cùng ngữ liệu riêng */}
+      <section className="space-y-5">
+        <h2 className="font-literary text-lg font-bold text-[#1F2421]">
+          Danh sách câu hỏi ({quiz.questions.length})
+        </h2>
+        {quiz.questions.length === 0 ? (
+          <p className="rounded-2xl border border-[#E8E1D5] bg-white p-6 text-sm text-[#6B635B]">
+            Đề này chưa có câu hỏi nào. Hãy thêm câu hỏi Tự luận/Đọc hiểu hoặc Trắc nghiệm ở trên.
+          </p>
+        ) : (
+          groupQuestionsBySection(quiz.questions).map((group, gIdx) => (
+            <div
+              key={gIdx}
+              className={`space-y-3 ${
+                group.sectionTitle || group.sectionPassage
+                  ? "rounded-3xl border-2 border-[#D8CEC0] bg-[#FFFDF9] p-4 sm:p-5"
+                  : ""
+              }`}
+            >
+              {(group.sectionTitle || group.sectionPassage) && (
+                <EditableSectionHeader
+                  quizId={quiz.id}
+                  questionIds={group.items.map((it) => it.question.id)}
+                  initialTitle={group.sectionTitle}
+                  initialPassage={group.sectionPassage}
+                />
+              )}
+
+              {group.items.map(({ question: q, globalIndex }, localIdx) => (
+                <EditableQuestionCard
+                  key={q.id}
+                  quizId={quiz.id}
+                  displayNumber={group.sectionTitle ? localIdx + 1 : globalIndex + 1}
+                  question={q}
+                />
+              ))}
+            </div>
+          ))
+        )}
+      </section>
+    </div>
+  );
+}

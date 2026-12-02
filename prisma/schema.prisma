@@ -1,0 +1,185 @@
+// Prisma Schema cho Website Giáo Dục Cá Nhân (Môn Ngữ Văn)
+// Chuẩn bị sẵn cho Neon PostgreSQL (đổi provider thành "postgresql" khi có DATABASE_URL Neon)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model ClassGroup {
+  id          String     @id @default(cuid())
+  name        String     @unique
+  gradeLevel  String     @default("") // "6" | "7" | "8" | "9" | "10" | "11" | "12"
+  classCode   String     @default("") // VD: "12-A", "12-B", "9-A"
+  description String     @default("")
+  schedule    String     @default("")
+  createdAt   DateTime   @default(now())
+  users       User[]
+  courses     Course[]
+  quizzes     Quiz[]
+  materials   Material[]
+}
+
+model User {
+  id           String        @id @default(cuid())
+  fullName     String
+  username     String        @unique
+  email        String?       @unique
+  passwordHash String
+  role         String        @default("STUDENT") // "TEACHER" | "STUDENT"
+  isActive     Boolean       @default(true)
+  classGroupId String?
+  classGroup   ClassGroup?   @relation(fields: [classGroupId], references: [id], onDelete: SetNull)
+  notes        StudentNote[]
+  attempts     QuizAttempt[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model Course {
+  id           String      @id @default(cuid())
+  title        String
+  description  String      @default("")
+  order        Int         @default(0)
+  isPublic     Boolean     @default(false)
+  targetGrade  String      @default("") // "" = Tất cả khối, hoặc "9", "10", "11", "12"
+  classGroupId String?
+  classGroup   ClassGroup? @relation(fields: [classGroupId], references: [id], onDelete: SetNull)
+  lessons      Lesson[]
+  quizzes      Quiz[]
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+}
+
+model Lesson {
+  id              String        @id @default(cuid())
+  courseId        String
+  course          Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title           String
+  order           Int           @default(0)
+  youtubeUrl      String?
+  summaryMarkdown String        @default("")
+  isPublic        Boolean       @default(false)
+  materials       Material[]
+  notes           StudentNote[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model Material {
+  id           String      @id @default(cuid())
+  lessonId     String?
+  lesson       Lesson?     @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  title        String
+  category     String      @default("WORKSHEET") // "LESSON_PLAN" | "WORKSHEET" | "ANSWER_KEY" | "MOCK_EXAM"
+  driveUrl     String
+  driveFileId  String?
+  description  String      @default("")
+  isPublic     Boolean     @default(false)
+  targetGrade  String      @default("")
+  classGroupId String?
+  classGroup   ClassGroup? @relation(fields: [classGroupId], references: [id], onDelete: SetNull)
+  createdAt    DateTime    @default(now())
+}
+
+model StudentNote {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId  String
+  lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  content   String   @default("")
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, lessonId])
+}
+
+model Quiz {
+  id              String        @id @default(cuid())
+  courseId        String?
+  course          Course?       @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  targetGrade     String        @default("")
+  classGroupId    String?
+  classGroup      ClassGroup?   @relation(fields: [classGroupId], references: [id], onDelete: SetNull)
+  title           String
+  description     String        @default("")
+  examType        String        @default("MIXED") // "MCQ" | "ESSAY" | "MIXED"
+  passageMarkdown String        @default("") // Ngữ liệu đọc hiểu chung cho cả đề
+  durationMinutes Int           @default(45)
+  maxAttempts     Int           @default(3)
+  openAt          DateTime?
+  closeAt         DateTime?
+  isPublic        Boolean       @default(false)
+  questions       Question[]
+  attempts        QuizAttempt[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model Question {
+  id                  String  @id @default(cuid())
+  quizId              String
+  quiz                Quiz    @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  order               Int     @default(0)
+  sectionTitle        String  @default("") // Tiêu đề phần/đề con (VD: "Đề 7. Đọc bài thơ...")
+  sectionPassage      String  @default("") // Ngữ liệu/đề bài riêng của phần này
+  questionType        String  @default("MCQ") // "MCQ" | "ESSAY"
+  maxScore            Float   @default(1)
+  contentMarkdown     String
+  imageUrl            String?
+  optionA             String  @default("")
+  optionB             String  @default("")
+  optionC             String  @default("")
+  optionD             String  @default("")
+  correctOption       String  @default("") // "A" | "B" | "C" | "D" (trống nếu là ESSAY)
+  explanationMarkdown String  @default("") // Lời giải hoặc Hướng dẫn chấm / Gợi ý đáp án
+}
+
+model QuizAttempt {
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quizId          String
+  quiz            Quiz      @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  status          String    @default("IN_PROGRESS") // "IN_PROGRESS" | "SUBMITTED"
+  gradingStatus   String    @default("AUTO_GRADED") // "AUTO_GRADED" | "PENDING_REVIEW" | "GRADED"
+  answersJson     String    @default("{}") // MCQ: "A".."D" | ESSAY: { text, fileUrl, imageDataUrl, fileName }
+  essayScoresJson String    @default("{}") // { [questionId]: { score: number, comment?: string } }
+  teacherFeedback String    @default("")
+  score           Float     @default(0)
+  correctCount    Int       @default(0)
+  totalQuestions  Int       @default(0)
+  durationSeconds Int       @default(0)
+  startedAt       DateTime  @default(now())
+  submittedAt     DateTime?
+}
+
+model Announcement {
+  id          String   @id @default(cuid())
+  title       String
+  content     String
+  scheduleTag String   @default("")
+  isPublic    Boolean  @default(true)
+  isPinned    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model ConsultationRequest {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String
+  grade     String   @default("")
+  note      String   @default("")
+  status    String   @default("NEW") // "NEW" | "CONTACTED" | "ENROLLED"
+  createdAt DateTime @default(now())
+}
+
+model AppSetting {
+  key       String   @id
+  value     String   @default("")
+  updatedAt DateTime @updatedAt
+}

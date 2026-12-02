@@ -1,0 +1,1075 @@
+"use server";
+
+import bcrypt from "bcryptjs";
+import Papa from "papaparse";
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { requireTeacher } from "@/lib/auth-guard";
+import { extractDriveFileId } from "@/lib/gdrive";
+import { parseBulkQuestionsText } from "@/lib/question-parser";
+
+// ============ ZOD SCHEMAS ============
+
+const idSchema = z.string().min(1);
+
+const classGroupSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  gradeLevel: z.string().trim().max(10).default(""),
+  classCode: z.string().trim().max(30).default(""),
+  description: z.string().trim().max(500).default(""),
+  schedule: z.string().trim().max(150).default(""),
+});
+
+const createStudentSchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+  username: z.string().trim().toLowerCase().min(3).max(50),
+  email: z.string().trim().email().optional().or(z.literal("")),
+  password: z.string().trim().min(4).max(100),
+  classGroupId: z.string().trim().optional().or(z.literal("")),
+});
+
+const courseSchema = z.object({
+  title: z.string().trim().min(2).max(200),
+  description: z.string().trim().max(1000).default(""),
+  order: z.coerce.number().int().min(0).default(0),
+  isPublic: z.boolean().default(false),
+  targetGrade: z.string().trim().max(10).default(""),
+  classGroupId: z.string().trim().optional().or(z.literal("")),
+});
+
+const lessonSchema = z.object({
+  courseId: z.string().min(1),
+  title: z.string().trim().min(2).max(200),
+  order: z.coerce.number().int().min(0).default(0),
+  youtubeUrl: z.string().trim().optional().or(z.literal("")),
+  summaryMarkdown: z.string().trim().max(20000).default(""),
+  isPublic: z.boolean().default(false),
+});
+
+const materialSchema = z.object({
+  title: z.string().trim().min(2).max(200),
+  category: z.enum(["LESSON_PLAN", "WORKSHEET", "ANSWER_KEY", "MOCK_EXAM"]).default("WORKSHEET"),
+  driveUrl: z.string().trim().min(5),
+  description: z.string().trim().max(1000).default(""),
+  lessonId: z.string().trim().optional().or(z.literal("")),
+  isPublic: z.boolean().default(false),
+  targetGrade: z.string().trim().max(10).default(""),
+  classGroupId: z.string().trim().optional().or(z.literal("")),
+});
+
+const quizSchema = z.object({
+  title: z.string().trim().min(2).max(200),
+  description: z.string().trim().max(1000).default(""),
+  examType: z.enum(["MCQ", "ESSAY", "MIXED"]).default("MIXED"),
+  passageMarkdown: z.string().trim().max(30000).default(""),
+  courseId: z.string().trim().optional().or(z.literal("")),
+  targetGrade: z.string().trim().max(10).default(""),
+  classGroupId: z.string().trim().optional().or(z.literal("")),
+  durationMinutes: z.coerce.number().int().min(1).max(300).default(45),
+  maxAttempts: z.coerce.number().int().min(1).max(50).default(3),
+  openAt: z.string().trim().optional().or(z.literal("")),
+  closeAt: z.string().trim().optional().or(z.literal("")),
+});
+
+const questionSchema = z.object({
+  quizId: z.string().min(1),
+  questionType: z.enum(["MCQ", "ESSAY"]).default("MCQ"),
+  maxScore: z.coerce.number().min(0.25).max(10).default(1),
+  contentMarkdown: z.string().trim().min(2),
+  imageUrl: z.string().trim().url().optional().or(z.literal("")),
+  optionA: z.string().trim().default(""),
+  optionB: z.string().trim().default(""),
+  optionC: z.string().trim().default(""),
+  optionD: z.string().trim().default(""),
+  correctOption: z.enum(["A", "B", "C", "D", ""]).default(""),
+  explanationMarkdown: z.string().trim().default(""),
+});
+
+const announcementSchema = z.object({
+  title: z.string().trim().min(2).max(200),
+  content: z.string().trim().min(2).max(3000),
+  scheduleTag: z.string().trim().max(120).default(""),
+  isPublic: z.boolean().default(true),
+  isPinned: z.boolean().default(false),
+});
+
+// ============ PHÂN LỚP & HỌC SINH ============
+
+export async function createClassGroup(formData: FormData) {
+  await requireTeacher();
+  const parsed = classGroupSchema.safeParse({
+    name: formData.get("name"),
+    gradeLevel: formData.get("gradeLevel") ?? "",
+    classCode: formData.get("classCode") ?? "",
+    description: formData.get("description") ?? "",
+    schedule: formData.get("schedule") ?? "",
+  });
+  if (!parsed.success) return;
+
+  await prisma.classGroup.create({ data: parsed.data });
+  revalidatePath("/quan-tri/hoc-sinh");
+  revalidatePath("/quan-tri/chuyen-de");
+  revalidatePath("/quan-tri/de-thi");
+  revalidatePath("/");
+}
+
+export async function deleteClassGroup(formData: FormData) {
+  await requireTeacher();
+  const id = idSchema.safeParse(formData.get("id"));
+  if (!id.success) return;
+  await prisma.classGroup.delete({ where: { id: id.data } });
+  revalidatePath("/quan-tri/hoc-sinh");
+  revalidatePath("/");
+}
+
+export async function createStudent(formData: FormData) {
+  await requireTeacher();
+  const parsed = createStudentSchema.safeParse({
+    fullName: formData.get("fullName"),
+    username: formData.get("username"),
+    email: formData.get("email") ?? "",
+    password: formData.get("password"),
+    classGroupId: formData.get("classGroupId") ?? "",
+  });
+  if (!parsed.success) return;
+
+  const passwordHash = await bcrypt.hash(parsed.data.password, 10);
+  await prisma.user.create({
+    data: {
+      fullName: parsed.data.fullName,
+      username: parsed.data.username,
+      email: parsed.data.email || null,
+      passwordHash,
+      role: "STUDENT",
+      isActive: true,
+      classGroupId: parsed.data.classGroupId || null,
+    },
+  });
+  revalidatePath("/quan-tri/hoc-sinh");
+  revalidatePath("/quan-tri");
+}
+
+export async function toggleStudentActive(formData: FormData) {
+  await requireTeacher();
+  const id = idSchema.safeParse(formData.get("id"));
+  if (!id.success) return;
+  const nextActive = formData.get("isActive") === "true";
+
+  await prisma.user.update({
+    where: { id: id.data },
+    data: { isActive: nextActive },
+  });
+  revalidatePath("/quan-tri/hoc-sinh");
+}
+
+export async function updateStudentClassGroup(formData: FormData) {
+  await requireTeacher();
+  const id = idSchema.safeParse(formData.get("id"));
+  if (!id.success) return;
+  const classGroupId = String(formData.get("classGroupId") || "").trim() || null;
+
+  await prisma.user.update({
+    where: { id: id.data },
+    data: { classGroupId },
+  });
+  revalidatePath("/quan-tri/hoc-sinh");
+}
+
+export async function resetStudentPassword(formData: FormData) {
+  await requireTeacher();
+  const parsed = z
+    .object({
+      id: z.string().min(1),
+      newPassword: z.string().trim().min(4).max(100),
+    })
+    .safeParse({
+      id: formData.get("id"),
+      newPassword: formData.get("newPassword"),
+    });
+  if (!parsed.success) return;
+
+  const passwordHash = await bcrypt.hash(parsed.data.newPassword, 10);
+  await prisma.user.update({
+    where: { id: parsed.data.id },
+    data: { passwordHash },
+  });
+  revalidatePath("/quan-tri/hoc-sinh");
+}
+
+// ============ CHUYÊN ĐỀ, BÀI GIẢNG & TÀI LIỆU GOOGLE DRIVE ============
+
+export async function createCourse(formData: FormData) {
+  await requireTeacher();
+  const parsed = courseSchema.safeParse({
+    title: formData.get("title"),
+    description: formData.get("description") ?? "",
+    order: formData.get("order") ?? 0,
+    isPublic: formData.get("isPublic") === "on",
+    targetGrade: formData.get("targetGrade") ?? "",
+    classGroupId: formData.get("classGroupId") ?? "",
+  });
+  if (!parsed.success) return;
+
+  await prisma.course.create({
+    data: {
+      title: parsed.data.title,
+      description: parsed.data.description,
+      order: parsed.data.order,
+      isPublic: parsed.data.isPublic,
+      targetGrade: parsed.data.targetGrade,
+      classGroupId: parsed.data.classGroupId || null,
+    },
+  });
+  revalidatePath("/quan-tri/chuyen-de");
+  revalidatePath("/lop-hoc");
+}
+
+export async function updateCourseTarget(formData: FormData) {
+  await requireTeacher();
+  const id = idSchema.safeParse(formData.get("id"));
+  if (!id.success) return;
+  const targetGrade = String(formData.get("targetGrade") || "").trim();
+  const classGroupId = String(formData.get("classGroupId") || "").trim() || null;
+
+  await prisma.course.update({
+    where: { id: id.data },
+    data: { targetGrade, classGroupId },
+  });
+  revalidatePath("/quan-tri/chuyen-de");
+  revalidatePath("/lop-hoc");
+}
+
+export async function deleteCourse(formData: FormData) {
+  await requireTeacher();
+  const id = idSchema.safeParse(formData.get("id"));
+  if (!id.success) return;
+  await prisma.course.delete({ where: { id: id.data } });
+  revalidatePath("/quan-tri/chuyen-de");
+  revalidatePath("/lop-hoc");
+}
+
+export async function createLesson(formData: FormData) {
+  await requireTeacher();
+  const parsed = lessonSchema.safeParse({
+    courseId: formData.get("courseId"),
+    title: formData.get("title"),
+    order: formData.get("order") ?? 0,
+    youtubeUrl: formData.get("youtubeUrl") ?? "",
+    summaryMarkdown: formData.get("summaryMarkdown") ?? "",
+    isPublic: formData.get("isPublic") === "on",
+  });
+  if (!parsed.success) return;
+
+  await prisma.lesson.create({
+    data: {
+      courseId: parsed.data.courseId,
+      title: parsed.data.title,
+      order: parsed.data.order,
+      youtubeUrl: parsed.data.youtubeUrl || null,
+      summaryMarkdown: parsed.data.summaryMarkdown,
+      isPublic: parsed.data.isPublic,
+    },
+  });
+  revalidatePath("/quan-tri/chuyen-de");
+  revalidatePath("/lop-hoc");
+  revalidatePath("/");
+}
+
+export async function deleteLesson(formData: FormData) {
+  await requireTeacher();
+  const id = idSchema.safeParse(formData.get("id"));
+  if (!id.success) return;
+  await prisma.lesson.delete({ where: { id: id.data } });
+  revalidatePath("/quan-tri/chuyen-de");
+  revalidatePath("/lop-hoc");
+}
+
+export async function createMaterial(formData: FormData) {
+  await requireTeacher();
+  const parsed = materialSchema.safeParse({
+    title: formData.get("title"),
+    category: formData.get("category") ?? "WORKSHEET",
+    driveUrl: formData.get("driveUrl"),
+    description: formData.get("description") ?? "",
+    lessonId: formData.get("lessonId") ?? "",
+    isPublic: formData.get("isPublic") === "on",
+    targetGrade: formData.get("targetGrade") ?? "",
+    classGroupId: formData.get("classGroupId") ?? "",
+  });
+  if (!parsed.success) return;
+
+  const driveFileId = extractDriveFileId(parsed.data.driveUrl);
+
+  await prisma.material.create({
+    data: {
+      title: parsed.data.title,
+      category: parsed.data.category,
+      driveUrl: parsed.data.driveUrl,
+      driveFileId,
+      description: parsed.data.description,
+      lessonId: parsed.data.lessonId || null,
+      isPublic: parsed.data.isPublic,
+      targetGrade: parsed.data.targetGrade,
+      classGroupId: parsed.data.classGroupId || null,
+    },
+  });
+  revalidatePath("/quan-tri/chuyen-de");
+  revalidatePath("/tai-lieu-mien-phi");
+  revalidatePath("/lop-hoc");
+}
+
+export async function deleteMaterial(formData: FormData) {
+  await requireTeacher();
+  const id = idSchema.safeParse(formData.get("id"));
+  if (!id.success) return;
+  await prisma.material.delete({ where: { id: id.data } });
+  revalidatePath("/quan-tri/chuyen-de");
+  revalidatePath("/tai-lieu-mien-phi");
+  revalidatePath("/lop-hoc");
+}
+
+export async function updateMaterial(formData: FormData) {
+  await requireTeacher();
+  const parsed = z
+    .object({
+      id: z.string().min(1),
+      title: z.string().trim().min(2).max(200),
+      category: z.enum(["LESSON_PLAN", "WORKSHEET", "ANSWER_KEY", "MOCK_EXAM"]),
+      driveUrl: z.string().trim().min(5),
+      description: z.string().trim().max(1000).default(""),
+      lessonId: z.string().trim().optional().or(z.literal("")),
+      isPublic: z.boolean(),
+      targetGrade: z.string().trim().max(10).default(""),
+      classGroupId: z.string().trim().optional().or(z.literal("")),
+    })
+    .safeParse({
+      id: formData.get("id"),
+      title: formData.get("title"),
+      category: formData.get("category") ?? "WORKSHEET",
+      driveUrl: formData.get("driveUrl"),
+      description: formData.get("description") ?? "",
+      lessonId: formData.get("lessonId") ?? "",
+      isPublic: formData.get("isPublic") === "on",
+      targetGrade: formData.get("targetGrade") ?? "",
+      classGroupId: formData.get("classGroupId") ?? "",
+    });
+  if (!parsed.success) return;
+
+  const driveFileId = extractDriveFileId(parsed.data.driveUrl);
+  await prisma.material.update({
+    where: { id: parsed.data.id },
+    data: {
+      title: parsed.data.title,
+      category: parsed.data.category,
+      driveUrl: parsed.data.driveUrl,
+      driveFileId,
+      description: parsed.data.description,
+      lessonId: parsed.data.lessonId || null,
+      isPublic: parsed.data.isPublic,
+      targetGrade: parsed.data.targetGrade,
+      classGroupId: parsed.data.classGroupId || null,
+    },
+  });
+  revalidatePath("/quan-tri/chuyen-de");
+  revalidatePath("/tai-lieu-mien-phi");
+  revalidatePath("/lop-hoc");
+}
+
+export async function toggleMaterialPublic(formData: FormData) {
+  await requireTeacher();
+  const id = idSchema.safeParse(formData.get("id"));
+  if (!id.success) return;
+  const nextPublic = formData.get("isPublic") === "true";
+
+  await prisma.material.update({
+    where: { id: id.data },
+    data: { isPublic: nextPublic },
+  });
+  revalidatePath("/quan-tri/chuyen-de");
+  revalidatePath("/tai-lieu-mien-phi");
+  revalidatePath("/lop-hoc");
+}
+
+const bulkMaterialItemSchema = z.object({
+  fileId: z.string().min(5),
+  title: z.string().trim().min(1).max(200),
+  driveUrl: z.string().trim().url(),
+  category: z.enum(["LESSON_PLAN", "WORKSHEET", "ANSWER_KEY", "MOCK_EXAM"]),
+  lessonId: z.string().trim().optional().nullable(),
+  isPublic: z.boolean(),
+  targetGrade: z.string().trim().max(10).optional().default(""),
+  classGroupId: z.string().trim().optional().nullable(),
+});
+
+export async function bulkImportDriveMaterials(
+  items: Array<z.infer<typeof bulkMaterialItemSchema>>
+): Promise<{ insertedCount?: number; error?: string }> {
+  await requireTeacher();
+
+  const parsed = z.array(bulkMaterialItemSchema).min(1).safeParse(items);
+  if (!parsed.success) {
+    return { error: "Danh sách file nhập không hợp lệ." };
+  }
+
+  const existing = await prisma.material.findMany({
+    where: { driveFileId: { in: parsed.data.map((i) => i.fileId) } },
+    select: { driveFileId: true },
+  });
+  const existingSet = new Set(existing.map((e) => e.driveFileId));
+
+  const toInsert = parsed.data.filter((i) => !existingSet.has(i.fileId));
+  if (toInsert.length === 0) {
+    return { error: "Tất cả các file đã chọn đều đã có trên hệ thống." };
+  }
+
+  await prisma.material.createMany({
+    data: toInsert.map((item) => ({
+      title: item.title,
+      category: item.category,
+      driveUrl: item.driveUrl,
+      driveFileId: item.fileId,
+      lessonId: item.lessonId || null,
+      isPublic: item.isPublic,
+      targetGrade: item.targetGrade ?? "",
+      classGroupId: item.classGroupId || null,
+    })),
+  });
+
+  revalidatePath("/quan-tri/chuyen-de");
+  revalidatePath("/tai-lieu-mien-phi");
+  revalidatePath("/lop-hoc");
+  return { insertedCount: toInsert.length };
+}
+
+export async function saveDriveFolderSettings(
+  publicFolderUrl: string,
+  internalFolderUrl: string
+): Promise<{ ok?: boolean; error?: string }> {
+  await requireTeacher();
+
+  const schema = z.object({
+    publicFolderUrl: z.string().trim().max(500),
+    internalFolderUrl: z.string().trim().max(500),
+  });
+  const parsed = schema.safeParse({ publicFolderUrl, internalFolderUrl });
+  if (!parsed.success) {
+    return { error: "Đường dẫn thư mục không hợp lệ." };
+  }
+
+  await prisma.$transaction([
+    prisma.appSetting.upsert({
+      where: { key: "DRIVE_PUBLIC_FOLDER_URL" },
+      update: { value: parsed.data.publicFolderUrl },
+      create: { key: "DRIVE_PUBLIC_FOLDER_URL", value: parsed.data.publicFolderUrl },
+    }),
+    prisma.appSetting.upsert({
+      where: { key: "DRIVE_INTERNAL_FOLDER_URL" },
+      update: { value: parsed.data.internalFolderUrl },
+      create: { key: "DRIVE_INTERNAL_FOLDER_URL", value: parsed.data.internalFolderUrl },
+    }),
+  ]);
+
+  revalidatePath("/quan-tri/chuyen-de");
+  return { ok: true };
+}
+
+// ============ ĐỀ LUYỆN TẬP & CÂU HỎI ============
+
+export async function createQuiz(formData: FormData) {
+  await requireTeacher();
+  const parsed = quizSchema.safeParse({
+    title: formData.get("title"),
+    description: formData.get("description") ?? "",
+    examType: formData.get("examType") ?? "MIXED",
+    passageMarkdown: formData.get("passageMarkdown") ?? "",
+    courseId: formData.get("courseId") ?? "",
+    targetGrade: formData.get("targetGrade") ?? "",
+    classGroupId: formData.get("classGroupId") ?? "",
+    durationMinutes: formData.get("durationMinutes") ?? 45,
+    maxAttempts: formData.get("maxAttempts") ?? 3,
+    openAt: formData.get("openAt") ?? "",
+    closeAt: formData.get("closeAt") ?? "",
+  });
+  if (!parsed.success) return;
+
+  await prisma.quiz.create({
+    data: {
+      title: parsed.data.title,
+      description: parsed.data.description,
+      examType: parsed.data.examType,
+      passageMarkdown: parsed.data.passageMarkdown,
+      courseId: parsed.data.courseId || null,
+      targetGrade: parsed.data.targetGrade,
+      classGroupId: parsed.data.classGroupId || null,
+      durationMinutes: parsed.data.durationMinutes,
+      maxAttempts: parsed.data.maxAttempts,
+      openAt: parsed.data.openAt ? new Date(parsed.data.openAt) : null,
+      closeAt: parsed.data.closeAt ? new Date(parsed.data.closeAt) : null,
+    },
+  });
+  revalidatePath("/quan-tri/de-thi");
+  revalidatePath("/lop-hoc");
+}
+
+export async function updateQuizPassage(formData: FormData) {
+  await requireTeacher();
+  const parsed = z
+    .object({
+      quizId: z.string().min(1),
+      examType: z.enum(["MCQ", "ESSAY", "MIXED"]).default("MIXED"),
+      passageMarkdown: z.string().trim().max(30000).default(""),
+    })
+    .safeParse({
+      quizId: formData.get("quizId"),
+      examType: formData.get("examType") ?? "MIXED",
+      passageMarkdown: formData.get("passageMarkdown") ?? "",
+    });
+  if (!parsed.success) return;
+
+  await prisma.quiz.update({
+    where: { id: parsed.data.quizId },
+    data: {
+      examType: parsed.data.examType,
+      passageMarkdown: parsed.data.passageMarkdown,
+    },
+  });
+  revalidatePath(`/quan-tri/de-thi/${parsed.data.quizId}`);
+  revalidatePath(`/lop-hoc/bai-tap/${parsed.data.quizId}`);
+}
+
+export async function deleteQuiz(formData: FormData) {
+  await requireTeacher();
+  const id = idSchema.safeParse(formData.get("id"));
+  if (!id.success) return;
+  await prisma.quiz.delete({ where: { id: id.data } });
+  revalidatePath("/quan-tri/de-thi");
+  revalidatePath("/lop-hoc");
+}
+
+export async function createQuestion(formData: FormData) {
+  await requireTeacher();
+  const questionType = String(formData.get("questionType") || "MCQ");
+  const parsed = questionSchema.safeParse({
+    quizId: formData.get("quizId"),
+    questionType,
+    maxScore: formData.get("maxScore") ?? 1,
+    contentMarkdown: formData.get("contentMarkdown"),
+    imageUrl: formData.get("imageUrl") ?? "",
+    optionA: formData.get("optionA") ?? "",
+    optionB: formData.get("optionB") ?? "",
+    optionC: formData.get("optionC") ?? "",
+    optionD: formData.get("optionD") ?? "",
+    correctOption:
+      questionType === "ESSAY"
+        ? ""
+        : String(formData.get("correctOption") || "A").toUpperCase(),
+    explanationMarkdown: formData.get("explanationMarkdown") ?? "",
+  });
+  if (!parsed.success) return;
+
+  if (
+    parsed.data.questionType === "MCQ" &&
+    (!parsed.data.optionA ||
+      !parsed.data.optionB ||
+      !parsed.data.optionC ||
+      !parsed.data.optionD ||
+      !parsed.data.correctOption)
+  ) {
+    return;
+  }
+
+  const count = await prisma.question.count({ where: { quizId: parsed.data.quizId } });
+  await prisma.question.create({
+    data: {
+      quizId: parsed.data.quizId,
+      order: count + 1,
+      questionType: parsed.data.questionType,
+      maxScore: parsed.data.maxScore,
+      contentMarkdown: parsed.data.contentMarkdown,
+      imageUrl: parsed.data.imageUrl || null,
+      optionA: parsed.data.questionType === "ESSAY" ? "" : parsed.data.optionA,
+      optionB: parsed.data.questionType === "ESSAY" ? "" : parsed.data.optionB,
+      optionC: parsed.data.questionType === "ESSAY" ? "" : parsed.data.optionC,
+      optionD: parsed.data.questionType === "ESSAY" ? "" : parsed.data.optionD,
+      correctOption:
+        parsed.data.questionType === "ESSAY" ? "" : parsed.data.correctOption,
+      explanationMarkdown: parsed.data.explanationMarkdown,
+    },
+  });
+  revalidatePath(`/quan-tri/de-thi/${parsed.data.quizId}`);
+}
+
+export async function gradeEssayAttempt(formData: FormData) {
+  await requireTeacher();
+  const attemptId = String(formData.get("attemptId") || "");
+  const teacherFeedback = String(formData.get("teacherFeedback") || "").trim();
+  if (!attemptId) return;
+
+  const attempt = await prisma.quizAttempt.findUnique({
+    where: { id: attemptId },
+    include: {
+      quiz: { include: { questions: { orderBy: { order: "asc" } } } },
+    },
+  });
+  if (!attempt) return;
+
+  let answers: Record<string, unknown> = {};
+  try {
+    answers = JSON.parse(attempt.answersJson);
+  } catch {
+    answers = {};
+  }
+
+  const essayScores: Record<string, { score: number; comment: string }> = {};
+  let totalEarned = 0;
+  let totalMax = 0;
+
+  for (const q of attempt.quiz.questions) {
+    totalMax += q.maxScore;
+    if (q.questionType === "ESSAY") {
+      const rawScore = Number(formData.get(`score_${q.id}`) ?? 0);
+      const clamped = Math.max(0, Math.min(q.maxScore, isNaN(rawScore) ? 0 : rawScore));
+      const comment = String(formData.get(`comment_${q.id}`) ?? "").trim();
+      essayScores[q.id] = { score: clamped, comment };
+      totalEarned += clamped;
+    } else {
+      if (answers[q.id] === q.correctOption) {
+        totalEarned += q.maxScore;
+      }
+    }
+  }
+
+  // Quy về thang 10 nếu tổng maxScore khác 10, hoặc giữ nguyên nếu tổng đúng 10
+  const finalScore =
+    totalMax > 0
+      ? Math.round(((totalEarned / totalMax) * 10) * 10) / 10
+      : 0;
+
+  await prisma.quizAttempt.update({
+    where: { id: attempt.id },
+    data: {
+      essayScoresJson: JSON.stringify(essayScores),
+      teacherFeedback,
+      score: finalScore,
+      gradingStatus: "GRADED",
+    },
+  });
+
+  revalidatePath(`/quan-tri/cham-bai/${attempt.id}`);
+  revalidatePath("/quan-tri/thong-ke");
+  revalidatePath("/lop-hoc");
+  revalidatePath(`/lop-hoc/bai-tap/${attempt.quizId}`);
+}
+
+export async function deleteQuestion(formData: FormData) {
+  await requireTeacher();
+  const id = idSchema.safeParse(formData.get("id"));
+  const quizId = idSchema.safeParse(formData.get("quizId"));
+  if (!id.success || !quizId.success) return;
+  await prisma.question.delete({ where: { id: id.data } });
+  revalidatePath(`/quan-tri/de-thi/${quizId.data}`);
+}
+
+export async function updateQuestion(
+  payload: {
+    id: string;
+    quizId: string;
+    questionType: "MCQ" | "ESSAY";
+    maxScore: number;
+    contentMarkdown: string;
+    imageUrl?: string;
+    optionA?: string;
+    optionB?: string;
+    optionC?: string;
+    optionD?: string;
+    correctOption?: "A" | "B" | "C" | "D" | "";
+    explanationMarkdown?: string;
+  }
+): Promise<{ ok?: boolean; error?: string }> {
+  await requireTeacher();
+
+  const parsed = z
+    .object({
+      id: z.string().min(1),
+      quizId: z.string().min(1),
+      questionType: z.enum(["MCQ", "ESSAY"]),
+      maxScore: z.coerce.number().min(0.25).max(10),
+      contentMarkdown: z.string().trim().min(1, "Nội dung câu hỏi không được trống"),
+      imageUrl: z.string().trim().optional().default(""),
+      optionA: z.string().trim().optional().default(""),
+      optionB: z.string().trim().optional().default(""),
+      optionC: z.string().trim().optional().default(""),
+      optionD: z.string().trim().optional().default(""),
+      correctOption: z.enum(["A", "B", "C", "D", ""]).optional().default(""),
+      explanationMarkdown: z.string().trim().optional().default(""),
+    })
+    .safeParse(payload);
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Dữ liệu câu hỏi không hợp lệ" };
+  }
+
+  await prisma.question.update({
+    where: { id: parsed.data.id },
+    data: {
+      questionType: parsed.data.questionType,
+      maxScore: parsed.data.maxScore,
+      contentMarkdown: parsed.data.contentMarkdown,
+      imageUrl: parsed.data.imageUrl || null,
+      optionA: parsed.data.questionType === "MCQ" ? parsed.data.optionA : "",
+      optionB: parsed.data.questionType === "MCQ" ? parsed.data.optionB : "",
+      optionC: parsed.data.questionType === "MCQ" ? parsed.data.optionC : "",
+      optionD: parsed.data.questionType === "MCQ" ? parsed.data.optionD : "",
+      correctOption:
+        parsed.data.questionType === "MCQ" ? parsed.data.correctOption : "",
+      explanationMarkdown: parsed.data.explanationMarkdown,
+    },
+  });
+
+  revalidatePath(`/quan-tri/de-thi/${parsed.data.quizId}`);
+  revalidatePath(`/lop-hoc/bai-tap/${parsed.data.quizId}`);
+  return { ok: true };
+}
+
+export async function updateSectionGroup(payload: {
+  quizId: string;
+  questionIds: string[];
+  sectionTitle: string;
+  sectionPassage: string;
+}): Promise<{ ok?: boolean; error?: string }> {
+  await requireTeacher();
+
+  const parsed = z
+    .object({
+      quizId: z.string().min(1),
+      questionIds: z.array(z.string().min(1)).min(1),
+      sectionTitle: z.string().trim().max(250),
+      sectionPassage: z.string().trim().max(30000),
+    })
+    .safeParse(payload);
+
+  if (!parsed.success) {
+    return { error: "Dữ liệu phần đề không hợp lệ" };
+  }
+
+  await prisma.question.updateMany({
+    where: {
+      id: { in: parsed.data.questionIds },
+      quizId: parsed.data.quizId,
+    },
+    data: {
+      sectionTitle: parsed.data.sectionTitle,
+      sectionPassage: parsed.data.sectionPassage,
+    },
+  });
+
+  revalidatePath(`/quan-tri/de-thi/${parsed.data.quizId}`);
+  revalidatePath(`/lop-hoc/bai-tap/${parsed.data.quizId}`);
+  return { ok: true };
+}
+
+export async function importQuestionsBulk(
+  quizId: string,
+  rawText: string
+): Promise<{ insertedCount?: number; error?: string }> {
+  await requireTeacher();
+  const parsedInput = z
+    .object({
+      quizId: z.string().min(1),
+      rawText: z.string().min(5, "Vui lòng dán nội dung câu hỏi."),
+    })
+    .safeParse({ quizId, rawText });
+
+  if (!parsedInput.success) {
+    return { error: parsedInput.error.issues[0]?.message ?? "Dữ liệu không hợp lệ." };
+  }
+
+  const { passageMarkdown, questions, errors } = parseBulkQuestionsText(
+    parsedInput.data.rawText
+  );
+  if (questions.length === 0) {
+    return {
+      error:
+        errors[0] ||
+        'Không tìm thấy câu hỏi hợp lệ. Hãy kiểm tra định dạng bắt đầu bằng "Câu 1: ...".',
+    };
+  }
+
+  const existingCount = await prisma.question.count({ where: { quizId } });
+  await prisma.$transaction(async (tx) => {
+    if (passageMarkdown) {
+      const currentQuiz = await tx.quiz.findUnique({
+        where: { id: quizId },
+        select: { passageMarkdown: true },
+      });
+      if (currentQuiz && !currentQuiz.passageMarkdown.trim()) {
+        await tx.quiz.update({
+          where: { id: quizId },
+          data: { passageMarkdown },
+        });
+      }
+    }
+
+    await tx.question.createMany({
+      data: questions.map((q, idx) => ({
+        quizId,
+        order: existingCount + idx + 1,
+        questionType: q.questionType,
+        maxScore: q.maxScore,
+        contentMarkdown: q.contentMarkdown,
+        optionA: q.optionA,
+        optionB: q.optionB,
+        optionC: q.optionC,
+        optionD: q.optionD,
+        correctOption: q.correctOption,
+        explanationMarkdown: q.explanationMarkdown,
+      })),
+    });
+  });
+
+  revalidatePath(`/quan-tri/de-thi/${quizId}`);
+  return { insertedCount: questions.length };
+}
+
+const aiImportExamItemSchema = z.object({
+  title: z.string().trim().min(2).max(200),
+  description: z.string().trim().max(1000).default(""),
+  examType: z.enum(["MCQ", "ESSAY", "MIXED"]).default("MIXED"),
+  durationMinutes: z.coerce.number().int().min(5).max(300).default(45),
+  maxAttempts: z.coerce.number().int().min(1).max(50).default(3),
+  courseId: z.string().trim().optional().nullable(),
+  targetGrade: z.string().trim().max(10).optional().default(""),
+  classGroupId: z.string().trim().optional().nullable(),
+  passageMarkdown: z.string().default(""),
+  questions: z
+    .array(
+      z.object({
+        questionType: z.enum(["MCQ", "ESSAY"]),
+        maxScore: z.coerce.number().min(0.25).max(10).default(1),
+        contentMarkdown: z.string().trim().min(1),
+        optionA: z.string().default(""),
+        optionB: z.string().default(""),
+        optionC: z.string().default(""),
+        optionD: z.string().default(""),
+        correctOption: z.enum(["A", "B", "C", "D", ""]).default(""),
+        explanationMarkdown: z.string().default(""),
+      })
+    )
+    .min(1),
+});
+
+export async function createQuizzesFromAiImport(
+  exams: Array<z.infer<typeof aiImportExamItemSchema>>
+): Promise<{ createdCount?: number; error?: string }> {
+  await requireTeacher();
+
+  const parsed = z.array(aiImportExamItemSchema).min(1).safeParse(exams);
+  if (!parsed.success) {
+    return { error: "Dữ liệu đề cần tạo không hợp lệ." };
+  }
+
+  await prisma.$transaction(async (tx) => {
+    for (const exam of parsed.data) {
+      await tx.quiz.create({
+        data: {
+          title: exam.title,
+          description: exam.description,
+          examType: exam.examType,
+          durationMinutes: exam.durationMinutes,
+          maxAttempts: exam.maxAttempts,
+          courseId: exam.courseId || null,
+          targetGrade: exam.targetGrade ?? "",
+          classGroupId: exam.classGroupId || null,
+          passageMarkdown: exam.passageMarkdown,
+          questions: {
+            create: exam.questions.map((q, idx) => ({
+              order: idx + 1,
+              questionType: q.questionType,
+              maxScore: q.maxScore,
+              contentMarkdown: q.contentMarkdown,
+              optionA: q.questionType === "MCQ" ? q.optionA : "",
+              optionB: q.questionType === "MCQ" ? q.optionB : "",
+              optionC: q.questionType === "MCQ" ? q.optionC : "",
+              optionD: q.questionType === "MCQ" ? q.optionD : "",
+              correctOption: q.questionType === "MCQ" ? q.correctOption : "",
+              explanationMarkdown: q.explanationMarkdown,
+            })),
+          },
+        },
+      });
+    }
+  });
+
+  revalidatePath("/quan-tri/de-thi");
+  revalidatePath("/quan-tri/chuyen-de");
+  revalidatePath("/lop-hoc");
+  return { createdCount: parsed.data.length };
+}
+
+const appendSectionSchema = z.object({
+  title: z.string().trim().default(""),
+  passageMarkdown: z.string().default(""),
+  questions: aiImportExamItemSchema.shape.questions,
+});
+
+export async function appendAiQuestionsToQuiz(
+  quizId: string,
+  sections: Array<z.infer<typeof appendSectionSchema>>
+): Promise<{ insertedCount?: number; error?: string }> {
+  await requireTeacher();
+
+  const parsed = z
+    .object({
+      quizId: z.string().min(1),
+      sections: z.array(appendSectionSchema).min(1),
+    })
+    .safeParse({ quizId, sections });
+
+  if (!parsed.success) {
+    return { error: "Dữ liệu câu hỏi không hợp lệ." };
+  }
+
+  const existingCount = await prisma.question.count({
+    where: { quizId: parsed.data.quizId },
+  });
+
+  const rows: Array<{
+    quizId: string;
+    order: number;
+    sectionTitle: string;
+    sectionPassage: string;
+    questionType: string;
+    maxScore: number;
+    contentMarkdown: string;
+    optionA: string;
+    optionB: string;
+    optionC: string;
+    optionD: string;
+    correctOption: string;
+    explanationMarkdown: string;
+  }> = [];
+
+  let cursor = existingCount;
+  for (const sec of parsed.data.sections) {
+    for (const q of sec.questions) {
+      cursor += 1;
+      rows.push({
+        quizId: parsed.data.quizId,
+        order: cursor,
+        sectionTitle: sec.title,
+        sectionPassage: sec.passageMarkdown,
+        questionType: q.questionType,
+        maxScore: q.maxScore,
+        contentMarkdown: q.contentMarkdown,
+        optionA: q.questionType === "MCQ" ? q.optionA : "",
+        optionB: q.questionType === "MCQ" ? q.optionB : "",
+        optionC: q.questionType === "MCQ" ? q.optionC : "",
+        optionD: q.questionType === "MCQ" ? q.optionD : "",
+        correctOption: q.questionType === "MCQ" ? q.correctOption : "",
+        explanationMarkdown: q.explanationMarkdown,
+      });
+    }
+  }
+
+  await prisma.question.createMany({ data: rows });
+
+  revalidatePath(`/quan-tri/de-thi/${parsed.data.quizId}`);
+  revalidatePath(`/lop-hoc/bai-tap/${parsed.data.quizId}`);
+  return { insertedCount: rows.length };
+}
+
+export async function importQuestionsCsv(formData: FormData) {
+  await requireTeacher();
+  const quizId = String(formData.get("quizId") || "");
+  const file = formData.get("csvFile") as File | null;
+  if (!quizId || !file) return;
+
+  const text = await file.text();
+  const parsed = Papa.parse<Record<string, string>>(text, {
+    header: true,
+    skipEmptyLines: true,
+  });
+
+  const existingCount = await prisma.question.count({ where: { quizId } });
+  const rows = parsed.data
+    .map((row, idx) => {
+      const content = (row.content || row.cau_hoi || "").trim();
+      const optionA = (row.optionA || row.A || "").trim();
+      const optionB = (row.optionB || row.B || "").trim();
+      const optionC = (row.optionC || row.C || "").trim();
+      const optionD = (row.optionD || row.D || "").trim();
+      const correct = (row.correctOption || row.dap_an || "A").trim().toUpperCase();
+      const explanation = (row.explanation || row.loi_giai || "").trim();
+      const imageUrl = (row.imageUrl || row.anh || "").trim() || null;
+
+      if (!content || !optionA || !optionB || !optionC || !optionD) return null;
+      return {
+        quizId,
+        order: existingCount + idx + 1,
+        contentMarkdown: content,
+        imageUrl,
+        optionA,
+        optionB,
+        optionC,
+        optionD,
+        correctOption: ["A", "B", "C", "D"].includes(correct) ? correct : "A",
+        explanationMarkdown: explanation,
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+
+  if (rows.length > 0) {
+    await prisma.question.createMany({ data: rows });
+  }
+  revalidatePath(`/quan-tri/de-thi/${quizId}`);
+}
+
+// ============ TƯ VẤN & THÔNG BÁO ============
+
+export async function updateConsultationStatus(formData: FormData) {
+  await requireTeacher();
+  const parsed = z
+    .object({
+      id: z.string().min(1),
+      status: z.enum(["NEW", "CONTACTED", "ENROLLED"]),
+    })
+    .safeParse({
+      id: formData.get("id"),
+      status: formData.get("status"),
+    });
+  if (!parsed.success) return;
+
+  await prisma.consultationRequest.update({
+    where: { id: parsed.data.id },
+    data: { status: parsed.data.status },
+  });
+  revalidatePath("/quan-tri/tu-van");
+  revalidatePath("/quan-tri");
+}
+
+export async function createAnnouncement(formData: FormData) {
+  await requireTeacher();
+  const parsed = announcementSchema.safeParse({
+    title: formData.get("title"),
+    content: formData.get("content"),
+    scheduleTag: formData.get("scheduleTag") ?? "",
+    isPublic: formData.get("isPublic") === "on",
+    isPinned: formData.get("isPinned") === "on",
+  });
+  if (!parsed.success) return;
+
+  await prisma.announcement.create({ data: parsed.data });
+  revalidatePath("/quan-tri/tu-van");
+  revalidatePath("/");
+  revalidatePath("/lop-hoc");
+}
+
+export async function deleteAnnouncement(formData: FormData) {
+  await requireTeacher();
+  const id = idSchema.safeParse(formData.get("id"));
+  if (!id.success) return;
+  await prisma.announcement.delete({ where: { id: id.data } });
+  revalidatePath("/quan-tri/tu-van");
+  revalidatePath("/");
+}

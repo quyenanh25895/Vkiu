@@ -1,0 +1,606 @@
+import Link from "next/link";
+import { prisma } from "@/lib/prisma";
+import {
+  createCourse,
+  createLesson,
+  createMaterial,
+  deleteCourse,
+  deleteLesson,
+  deleteMaterial,
+  toggleMaterialPublic,
+  updateCourseTarget,
+  updateMaterial,
+} from "@/app/quan-tri/actions";
+import { DriveFolderImporter } from "@/components/DriveFolderImporter";
+import { AiExamImporter } from "@/components/AiExamImporter";
+import { ClassTargetSelector } from "@/components/ClassTargetSelector";
+import { formatTargetClassLabel, MATERIAL_CATEGORY_LABELS } from "@/lib/utils";
+import {
+  BookOpen,
+  ClipboardList,
+  ExternalLink,
+  FileText,
+  Globe,
+  Lock,
+  Plus,
+  Sparkles,
+  Trash2,
+  Video,
+} from "lucide-react";
+
+export const dynamic = "force-dynamic";
+
+export default async function AdminCoursesPage() {
+  const [classGroups, courses, publicMaterials, settings] = await Promise.all([
+    prisma.classGroup.findMany({ orderBy: { createdAt: "asc" } }),
+    prisma.course.findMany({
+      include: {
+        classGroup: true,
+        lessons: {
+          include: { materials: true },
+          orderBy: { order: "asc" },
+        },
+        quizzes: {
+          include: { _count: { select: { questions: true } } },
+          orderBy: { createdAt: "desc" },
+        },
+      },
+      orderBy: { order: "asc" },
+    }),
+    prisma.material.findMany({
+      where: { lessonId: null },
+      include: { classGroup: true },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.appSetting.findMany({
+      where: {
+        key: { in: ["DRIVE_PUBLIC_FOLDER_URL", "DRIVE_INTERNAL_FOLDER_URL"] },
+      },
+    }),
+  ]);
+
+  const settingMap = new Map(settings.map((s) => [s.key, s.value]));
+  const initialPublicFolderUrl =
+    settingMap.get("DRIVE_PUBLIC_FOLDER_URL") ??
+    process.env.DRIVE_PUBLIC_FOLDER_URL ??
+    "";
+  const initialInternalFolderUrl =
+    settingMap.get("DRIVE_INTERNAL_FOLDER_URL") ??
+    process.env.DRIVE_INTERNAL_FOLDER_URL ??
+    "";
+
+  const allLessons = courses.flatMap((c) =>
+    c.lessons.map((l) => ({ id: l.id, label: `${c.title} — ${l.title}` }))
+  );
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="font-literary text-2xl font-bold text-[#1F2421]">
+          Quản lý Chuyên đề, Bài giảng & Kho Giáo án
+        </h1>
+        <p className="mt-1 text-sm text-[#6B635B]">
+          Tạo chuyên đề, gắn link video YouTube không công khai và liên kết file giáo án/phiếu bài tập từ Google Drive.
+        </p>
+      </div>
+
+      {/* Quét tự động toàn bộ file trong 2 Thư mục Google Drive cố định */}
+      <DriveFolderImporter
+        lessons={allLessons}
+        classGroups={classGroups.map((cg) => ({
+          id: cg.id,
+          name: cg.name,
+          gradeLevel: cg.gradeLevel,
+          classCode: cg.classCode,
+        }))}
+        initialPublicFolderUrl={initialPublicFolderUrl}
+        initialInternalFolderUrl={initialInternalFolderUrl}
+      />
+
+      {/* 3 Block full-width riêng biệt: Chuyên đề -> Bài giảng -> Tài liệu */}
+      <div className="space-y-5">
+        {/* Block 1: Tạo chuyên đề */}
+        <section className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs">
+          <h2 className="font-literary flex items-center gap-2 text-lg font-bold text-[#1F2421]">
+            <BookOpen className="h-5 w-5 text-[#9B3B2E]" />
+            1. Thêm Chuyên đề
+          </h2>
+          <form action={createCourse} className="mt-4 space-y-3">
+            <div className="grid gap-3 sm:grid-cols-4">
+              <input
+                name="title"
+                required
+                placeholder="Tên chuyên đề *"
+                className="rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm sm:col-span-3"
+              />
+              <input
+                name="order"
+                type="number"
+                defaultValue={courses.length + 1}
+                placeholder="Thứ tự hiển thị"
+                className="rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
+              />
+            </div>
+            <textarea
+              name="description"
+              rows={2}
+              placeholder="Mô tả nội dung chuyên đề"
+              className="w-full rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
+            />
+            <ClassTargetSelector
+              classGroups={classGroups.map((cg) => ({
+                id: cg.id,
+                name: cg.name,
+                gradeLevel: cg.gradeLevel,
+                classCode: cg.classCode,
+              }))}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <label className="flex items-center gap-2 text-xs font-medium text-[#4A433C]">
+                <input type="checkbox" name="isPublic" className="rounded" />
+                Cho phép khách xem thử công khai
+              </label>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#9B3B2E] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#7F2E23]"
+              >
+                <Plus className="h-4 w-4" /> Tạo chuyên đề
+              </button>
+            </div>
+          </form>
+        </section>
+
+        {/* Block 2: Tạo bài giảng */}
+        <section className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs">
+          <h2 className="font-literary flex items-center gap-2 text-lg font-bold text-[#1F2421]">
+            <Video className="h-5 w-5 text-[#2F5D50]" />
+            2. Thêm Bài giảng (YouTube)
+          </h2>
+          <form action={createLesson} className="mt-4 space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <select
+                name="courseId"
+                required
+                className="rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2 text-sm"
+              >
+                <option value="">-- Chọn chuyên đề * --</option>
+                {courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title} ({formatTargetClassLabel(c.targetGrade, c.classGroup)})
+                  </option>
+                ))}
+              </select>
+              <input
+                name="title"
+                required
+                placeholder="Tên bài giảng *"
+                className="rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-4">
+              <input
+                name="youtubeUrl"
+                placeholder="Link YouTube bài giảng (Unlisted)"
+                className="rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm sm:col-span-3"
+              />
+              <input
+                name="order"
+                type="number"
+                defaultValue={1}
+                placeholder="Thứ tự bài"
+                className="rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
+              />
+            </div>
+            <textarea
+              name="summaryMarkdown"
+              rows={3}
+              placeholder="Tóm tắt lý thuyết (hỗ trợ Markdown: **in đậm**, - gạch đầu dòng...)"
+              className="w-full rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <label className="flex items-center gap-2 text-xs font-medium text-[#4A433C]">
+                <input type="checkbox" name="isPublic" className="rounded" />
+                Hiển thị làm bài giảng mẫu ở trang chủ
+              </label>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#2F5D50] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#244A3F]"
+              >
+                <Plus className="h-4 w-4" /> Thêm bài giảng
+              </button>
+            </div>
+          </form>
+        </section>
+
+        {/* Block 3: Thêm tài liệu Google Drive */}
+        <section className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs">
+          <h2 className="font-literary flex items-center gap-2 text-lg font-bold text-[#1F2421]">
+            <FileText className="h-5 w-5 text-amber-700" />
+            3. Gắn Tài liệu / Giáo án (Google Drive)
+          </h2>
+          <form action={createMaterial} className="mt-4 space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <input
+                name="title"
+                required
+                placeholder="Tên file giáo án / đề thi *"
+                className="rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
+              />
+              <input
+                name="driveUrl"
+                type="url"
+                required
+                placeholder="Link chia sẻ Google Drive *"
+                className="rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <select
+                name="category"
+                className="rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2 text-sm"
+              >
+                <option value="LESSON_PLAN">Giáo án / Lý thuyết</option>
+                <option value="WORKSHEET">Phiếu bài tập</option>
+                <option value="ANSWER_KEY">Đáp án</option>
+                <option value="MOCK_EXAM">Đề thi thử</option>
+              </select>
+              <select
+                name="lessonId"
+                className="rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2 text-sm"
+              >
+                <option value="">Tài liệu chung (không gắn bài giảng cụ thể)</option>
+                {allLessons.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <input
+              name="description"
+              placeholder="Ghi chú ngắn về tài liệu"
+              className="w-full rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
+            />
+            <ClassTargetSelector
+              classGroups={classGroups.map((cg) => ({
+                id: cg.id,
+                name: cg.name,
+                gradeLevel: cg.gradeLevel,
+                classCode: cg.classCode,
+              }))}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <label className="flex items-center gap-2 text-xs font-medium text-[#4A433C]">
+                <input type="checkbox" name="isPublic" className="rounded" />
+                Công khai ở mục Tài liệu miễn phí
+              </label>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1F2421] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#3A332C]"
+              >
+                <Plus className="h-4 w-4" /> Lưu liên kết tài liệu
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
+
+      {/* Danh sách chuyên đề & bài giảng */}
+      <div className="space-y-4">
+        {courses.map((course) => (
+          <section
+            key={course.id}
+            className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EFE8DD] pb-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-md bg-[#F3ECE1] px-2 py-0.5 text-xs font-semibold text-[#9B3B2E]">
+                    #{course.order}
+                  </span>
+                  <h3 className="font-literary text-lg font-bold text-[#1F2421]">
+                    {course.title}
+                  </h3>
+                  <span className="rounded-full bg-[#EDF5F2] px-2.5 py-0.5 text-xs font-semibold text-[#2F5D50]">
+                    {formatTargetClassLabel(course.targetGrade, course.classGroup)}
+                  </span>
+                  {course.isPublic && (
+                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">
+                      Công khai
+                    </span>
+                  )}
+                </div>
+                {course.description && (
+                  <p className="mt-1 text-sm text-[#6B635B]">{course.description}</p>
+                )}
+                <form action={updateCourseTarget} className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <input type="hidden" name="id" value={course.id} />
+                  <div className="min-w-64">
+                    <ClassTargetSelector
+                      classGroups={classGroups.map((cg) => ({
+                        id: cg.id,
+                        name: cg.name,
+                        gradeLevel: cg.gradeLevel,
+                        classCode: cg.classCode,
+                      }))}
+                      defaultGrade={course.targetGrade}
+                      defaultClassGroupId={course.classGroupId ?? ""}
+                      compact
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-[#F3ECE1] px-2.5 py-1.5 text-xs font-semibold text-[#3A332C] hover:bg-[#E6DAC7]"
+                  >
+                    Đổi lớp áp dụng
+                  </button>
+                </form>
+              </div>
+              <form action={deleteCourse}>
+                <input type="hidden" name="id" value={course.id} />
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Xóa chuyên đề
+                </button>
+              </form>
+            </div>
+
+            <div className="mt-3 space-y-2.5">
+              {course.lessons.length === 0 ? (
+                <p className="text-xs italic text-[#8C837A]">Chưa có bài giảng nào trong chuyên đề này.</p>
+              ) : (
+                course.lessons.map((lesson) => (
+                  <div
+                    key={lesson.id}
+                    className="rounded-xl border border-[#EFE8DD] bg-[#FAF7F2] p-3.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="text-xs font-semibold text-[#6B635B]">
+                          Bài {lesson.order}:
+                        </span>{" "}
+                        <span className="font-semibold text-[#1F2421]">{lesson.title}</span>
+                        {lesson.isPublic && (
+                          <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                            Mẫu công khai
+                          </span>
+                        )}
+                      </div>
+                      <form action={deleteLesson}>
+                        <input type="hidden" name="id" value={lesson.id} />
+                        <button
+                          type="submit"
+                          title="Xóa bài giảng"
+                          className="rounded p-1 text-[#8C837A] hover:bg-red-50 hover:text-red-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </form>
+                    </div>
+                    {lesson.materials.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {lesson.materials.map((mat) => (
+                          <div
+                            key={mat.id}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4DBCE] bg-white px-2.5 py-1 text-xs"
+                          >
+                            <a
+                              href={mat.driveUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-medium text-[#2F5D50] hover:underline"
+                            >
+                              {mat.title}
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                            <form action={deleteMaterial}>
+                              <input type="hidden" name="id" value={mat.id} />
+                              <button
+                                type="submit"
+                                title="Xóa tài liệu"
+                                className="text-[#9A9188] hover:text-red-600"
+                              >
+                                ×
+                              </button>
+                            </form>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Đề luyện tập của chuyên đề & Tạo đề nhanh bằng AI ngay trong chuyên đề */}
+            <div className="mt-4 border-t border-[#EFE8DD] pt-4 space-y-3">
+              {course.quizzes.length > 0 && (
+                <div>
+                  <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#6B635B]">
+                    <ClipboardList className="h-3.5 w-3.5 text-[#9B3B2E]" />
+                    Đề luyện tập thuộc chuyên đề ({course.quizzes.length})
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {course.quizzes.map((qz) => (
+                      <Link
+                        key={qz.id}
+                        href={`/quan-tri/de-thi/${qz.id}`}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4DBCE] bg-[#FAF7F2] px-3 py-1.5 text-xs font-semibold text-[#1F2421] hover:border-[#9B3B2E] hover:text-[#9B3B2E] transition-colors"
+                      >
+                        <span>{qz.title}</span>
+                        <span className="rounded bg-white px-1.5 py-0.5 text-[10px] text-[#6B635B]">
+                          {qz._count.questions} câu
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <details className="group">
+                <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-xl border border-[#9B3B2E]/30 bg-[#FFFDF9] px-3.5 py-2 text-xs font-semibold text-[#9B3B2E] hover:bg-[#FAF3E9]">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Tạo đề nhanh bằng AI (Word / PDF / Ảnh) cho chuyên đề này
+                </summary>
+                <div className="mt-3">
+                  <AiExamImporter
+                    fixedCourseId={course.id}
+                    fixedCourseTitle={course.title}
+                    compact
+                  />
+                </div>
+              </details>
+            </div>
+          </section>
+        ))}
+      </div>
+
+      {/* Kho tài liệu chung (không gắn bài giảng cụ thể) */}
+      <section className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs">
+        <h2 className="font-literary text-lg font-bold text-[#1F2421]">
+          Tài liệu chung & Đề thi thử ({publicMaterials.length})
+        </h2>
+        <div className="mt-3 divide-y divide-[#F0E9DE]">
+          {publicMaterials.map((mat) => (
+            <div key={mat.id} className="py-3 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <a
+                    href={mat.driveUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-[#1F2421] hover:text-[#9B3B2E] inline-flex items-center gap-1"
+                  >
+                    {mat.title}
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                  <p className="text-xs text-[#6B635B]">
+                    {MATERIAL_CATEGORY_LABELS[mat.category] ?? mat.category} •{" "}
+                    {mat.isPublic ? "Công khai (Khách)" : "Nội bộ (Học sinh)"} •{" "}
+                    <strong className="text-[#2F5D50]">
+                      {formatTargetClassLabel(mat.targetGrade, mat.classGroup)}
+                    </strong>
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <form action={toggleMaterialPublic}>
+                    <input type="hidden" name="id" value={mat.id} />
+                    <input type="hidden" name="isPublic" value={mat.isPublic ? "false" : "true"} />
+                    <button
+                      type="submit"
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                        mat.isPublic
+                          ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
+                          : "bg-[#EDF5F2] text-[#2F5D50] hover:bg-[#DCECE6]"
+                      }`}
+                    >
+                      {mat.isPublic ? (
+                        <>
+                          <Globe className="h-3 w-3" /> Công khai
+                        </>
+                      ) : (
+                        <>
+                          <Lock className="h-3 w-3" /> Nội bộ
+                        </>
+                      )}
+                    </button>
+                  </form>
+                  <form action={deleteMaterial}>
+                    <input type="hidden" name="id" value={mat.id} />
+                    <button
+                      type="submit"
+                      className="rounded-lg p-1.5 text-[#8C837A] hover:bg-red-50 hover:text-red-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </form>
+                </div>
+              </div>
+
+              <details className="mt-2">
+                <summary className="cursor-pointer text-xs font-semibold text-[#9B3B2E] hover:underline">
+                  Chỉnh sửa thông tin tài liệu này
+                </summary>
+                <form
+                  action={updateMaterial}
+                  className="mt-2 grid gap-2 rounded-xl border border-[#EFE8DD] bg-[#FAF7F2] p-3 sm:grid-cols-2"
+                >
+                  <input type="hidden" name="id" value={mat.id} />
+                  <input
+                    name="title"
+                    required
+                    defaultValue={mat.title}
+                    placeholder="Tên tài liệu"
+                    className="rounded-lg border border-[#D8CEC0] bg-white px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    name="driveUrl"
+                    required
+                    defaultValue={mat.driveUrl}
+                    placeholder="Link Google Drive"
+                    className="rounded-lg border border-[#D8CEC0] bg-white px-2.5 py-1.5 text-xs"
+                  />
+                  <select
+                    name="category"
+                    defaultValue={mat.category}
+                    className="rounded-lg border border-[#D8CEC0] bg-white px-2.5 py-1.5 text-xs"
+                  >
+                    <option value="LESSON_PLAN">Giáo án / Lý thuyết</option>
+                    <option value="WORKSHEET">Phiếu bài tập</option>
+                    <option value="ANSWER_KEY">Đáp án</option>
+                    <option value="MOCK_EXAM">Đề thi thử</option>
+                  </select>
+                  <select
+                    name="lessonId"
+                    defaultValue={mat.lessonId ?? ""}
+                    className="rounded-lg border border-[#D8CEC0] bg-white px-2.5 py-1.5 text-xs"
+                  >
+                    <option value="">Tài liệu chung</option>
+                    {allLessons.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.label}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    name="description"
+                    defaultValue={mat.description}
+                    placeholder="Mô tả ngắn"
+                    className="rounded-lg border border-[#D8CEC0] bg-white px-2.5 py-1.5 text-xs sm:col-span-2"
+                  />
+                  <div className="sm:col-span-2">
+                    <ClassTargetSelector
+                      classGroups={classGroups.map((cg) => ({
+                        id: cg.id,
+                        name: cg.name,
+                        gradeLevel: cg.gradeLevel,
+                        classCode: cg.classCode,
+                      }))}
+                      defaultGrade={mat.targetGrade}
+                      defaultClassGroupId={mat.classGroupId ?? ""}
+                      compact
+                    />
+                  </div>
+                  <div className="flex items-center justify-between sm:col-span-2">
+                    <label className="flex items-center gap-1.5 text-xs text-[#4A433C]">
+                      <input type="checkbox" name="isPublic" defaultChecked={mat.isPublic} />
+                      Công khai cho khách
+                    </label>
+                    <button
+                      type="submit"
+                      className="rounded-lg bg-[#2F5D50] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#244A3F]"
+                    >
+                      Lưu thay đổi
+                    </button>
+                  </div>
+                </form>
+              </details>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
