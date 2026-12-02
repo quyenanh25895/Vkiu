@@ -1,7 +1,10 @@
 import Link from "next/link";
+import { getSiteSettings } from "@/lib/site-settings";
 import { BookOpen, Mail, MapPin, Phone } from "lucide-react";
 
-export function Footer() {
+export async function Footer() {
+  const settings = await getSiteSettings();
+
   return (
     <footer className="mt-auto border-t border-[#E8E1D5] bg-[#1F2421] text-[#E6DFD5]">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-3">
@@ -11,12 +14,12 @@ export function Footer() {
               <BookOpen className="h-5 w-5" />
             </span>
             <span className="font-literary text-lg font-bold text-white">
-              Lớp Ngữ Văn Cô Minh Anh
+              {settings.brandName} — {settings.teacherName}
             </span>
           </div>
           <p className="mt-3 text-sm leading-relaxed text-[#B9B0A4]">
             Nền tảng học tập trực tuyến dành riêng cho học sinh lớp học thêm Ngữ văn.
-            Kết hợp giảng dạy trực tiếp, video bài giảng, giáo án chọn lọc và bài tập trắc nghiệm.
+            Kết hợp giảng dạy trực tiếp, video bài giảng, giáo án chọn lọc và bài tập Đọc hiểu – Tự luận – Trắc nghiệm.
           </p>
         </div>
 
@@ -51,21 +54,21 @@ export function Footer() {
           <ul className="mt-3 space-y-2.5 text-sm text-[#B9B0A4]">
             <li className="flex items-center gap-2">
               <Phone className="h-4 w-4 text-[#D97A6C]" />
-              <span>0912 345 678 (Zalo / Điện thoại)</span>
+              <span>{settings.teacherPhone} (Zalo / Điện thoại)</span>
             </li>
             <li className="flex items-center gap-2">
               <Mail className="h-4 w-4 text-[#D97A6C]" />
-              <span>giaovien@lopnguvan.vn</span>
+              <span>{settings.teacherEmail}</span>
             </li>
             <li className="flex items-center gap-2">
               <MapPin className="h-4 w-4 text-[#D97A6C]" />
-              <span>Lớp học nhóm nhỏ (10–15 học sinh/ca)</span>
+              <span>{settings.teacherLocation}</span>
             </li>
           </ul>
         </div>
       </div>
       <div className="border-t border-white/10 py-4 text-center text-xs text-[#9C9489]">
-        © {new Date().getFullYear()} Lớp Ngữ Văn Cô Minh Anh. Hệ thống học tập trực tuyến cá nhân.
+        © {new Date().getFullYear()} {settings.brandName} — {settings.teacherName}. Hệ thống học tập trực tuyến cá nhân.
       </div>
     </footer>
   );

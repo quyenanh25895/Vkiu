@@ -151,15 +151,23 @@ export default async function QuizTakePage({
                         ({formatDateTimeVN(sub.submittedAt)} • {formatDuration(sub.durationSeconds)})
                       </span>
                     </div>
-                    {sub.gradingStatus === "PENDING_REVIEW" ? (
-                      <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900">
-                        Chờ cô chấm tự luận
-                      </span>
-                    ) : (
-                      <span className="rounded-lg bg-[#EDF5F2] px-2.5 py-1 text-xs font-bold text-[#2F5D50]">
-                        {sub.score.toFixed(1)} điểm
-                      </span>
-                    )}
+                    <div className="flex items-center gap-2">
+                      {sub.gradingStatus === "PENDING_REVIEW" ? (
+                        <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900">
+                          Chờ cô chấm tự luận
+                        </span>
+                      ) : (
+                        <span className="rounded-lg bg-[#EDF5F2] px-2.5 py-1 text-xs font-bold text-[#2F5D50]">
+                          {sub.score.toFixed(1)} điểm
+                        </span>
+                      )}
+                      <Link
+                        href={`/lop-hoc/bai-lam/${sub.id}`}
+                        className="rounded-lg border border-[#D8CEC0] bg-[#FAF7F2] px-2.5 py-1 text-xs font-semibold text-[#9B3B2E] hover:bg-[#F3ECE1]"
+                      >
+                        Xem chi tiết →
+                      </Link>
+                    </div>
                   </div>
                   {sub.teacherFeedback && (
                     <div className="mt-2 flex items-start gap-2 rounded-xl bg-[#FAF7F2] p-3 text-xs text-[#3A332C] border border-[#EFE8DD]">

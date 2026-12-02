@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { formatDateTimeVN, formatDuration } from "@/lib/utils";
-import { AlertTriangle, CheckCircle2, ClipboardEdit, Download, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ClipboardEdit, Download, FileSpreadsheet, XCircle } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -124,13 +124,26 @@ export default async function AdminStatsPage({
           </p>
         </div>
 
-        <a
-          href="/api/admin/backup"
-          className="inline-flex items-center gap-2 rounded-xl bg-[#1F2421] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#3A332C]"
-        >
-          <Download className="h-4 w-4" />
-          Xuất sao lưu dữ liệu (JSON)
-        </a>
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={
+              selectedQuiz
+                ? `/api/admin/export-scores?quizId=${selectedQuiz.id}`
+                : "/api/admin/export-scores"
+            }
+            className="inline-flex items-center gap-2 rounded-xl bg-[#2F5D50] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#244A3F]"
+          >
+            <FileSpreadsheet className="h-4 w-4" />
+            Xuất bảng điểm Excel (.csv)
+          </a>
+          <a
+            href="/api/admin/backup"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#1F2421] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#3A332C]"
+          >
+            <Download className="h-4 w-4" />
+            Sao lưu JSON
+          </a>
+        </div>
       </div>
 
       {quizTabs.length > 0 && (

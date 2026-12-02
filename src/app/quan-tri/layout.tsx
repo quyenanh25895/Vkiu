@@ -7,6 +7,7 @@ import {
   ClipboardList,
   LayoutDashboard,
   MessageSquare,
+  Settings,
   Users,
 } from "lucide-react";
 
@@ -17,6 +18,7 @@ const navItems = [
   { href: "/quan-tri/de-thi", label: "Đề luyện tập & Câu hỏi", icon: ClipboardList },
   { href: "/quan-tri/thong-ke", label: "Bảng điểm & Thống kê", icon: BarChart3 },
   { href: "/quan-tri/tu-van", label: "Tư vấn & Thông báo", icon: MessageSquare },
+  { href: "/quan-tri/cai-dat", label: "Cài đặt & Mật khẩu", icon: Settings },
 ];
 
 export default async function AdminLayout({

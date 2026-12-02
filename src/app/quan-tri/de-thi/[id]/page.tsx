@@ -4,16 +4,26 @@ import { prisma } from "@/lib/prisma";
 import {
   importQuestionsCsv,
   updateQuizPassage,
+  updateQuizSettings,
 } from "@/app/quan-tri/actions";
 import { BulkQuestionImporter } from "@/components/BulkQuestionImporter";
 import { AiExamImporter } from "@/components/AiExamImporter";
 import { QuestionForm } from "@/components/QuestionForm";
 import { EditableSectionHeader } from "@/components/EditableSectionHeader";
 import { EditableQuestionCard } from "@/components/EditableQuestionCard";
+import { ClassTargetSelector } from "@/components/ClassTargetSelector";
 import { groupQuestionsBySection } from "@/lib/utils";
-import { ArrowLeft, BookOpenText, Save, Upload } from "lucide-react";
+import { ArrowLeft, BookOpenText, Save, Settings2, Upload } from "lucide-react";
 
 export const dynamic = "force-dynamic";
+
+function toDateTimeLocal(date: Date | null): string {
+  if (!date) return "";
+  const pad = (n: number) => n.toString().padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
+    date.getHours()
+  )}:${pad(date.getMinutes())}`;
+}
 
 export default async function AdminQuizDetailPage({
   params,
@@ -22,17 +32,39 @@ export default async function AdminQuizDetailPage({
 }) {
   const { id } = await params;
 
-  const quiz = await prisma.quiz.findUnique({
-    where: { id },
-    include: {
-      course: true,
-      questions: { orderBy: { order: "asc" } },
-    },
-  });
+  const [quiz, courses, classGroups] = await Promise.all([
+    prisma.quiz.findUnique({
+      where: { id },
+      include: {
+        course: true,
+        questions: { orderBy: { order: "asc" } },
+      },
+    }),
+    prisma.course.findMany({
+      include: { classGroup: { select: { gradeLevel: true } } },
+      orderBy: { order: "asc" },
+    }),
+    prisma.classGroup.findMany({
+      orderBy: [{ gradeLevel: "desc" }, { classCode: "asc" }],
+    }),
+  ]);
 
   if (!quiz) notFound();
 
   const totalMaxScore = quiz.questions.reduce((acc, q) => acc + q.maxScore, 0);
+  const classGroupOptions = classGroups.map((cg) => ({
+    id: cg.id,
+    name: cg.name,
+    gradeLevel: cg.gradeLevel,
+    classCode: cg.classCode,
+  }));
+  const courseOptions = courses.map((c) => ({
+    id: c.id,
+    title: c.title,
+    targetGrade: c.targetGrade,
+    classGroupId: c.classGroupId,
+    classGroupGrade: c.classGroup?.gradeLevel ?? "",
+  }));
 
   const csvTemplateDataUri =
     "data:text/csv;charset=utf-8," +
@@ -59,6 +91,96 @@ export default async function AdminQuizDetailPage({
           <strong>{totalMaxScore} điểm</strong>)
         </p>
       </div>
+
+      {/* Chỉnh sửa thông tin cơ bản, thời gian, lịch mở/đóng & phân lớp của đề */}
+      <section className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs">
+        <details>
+          <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-bold text-[#1F2421]">
+            <Settings2 className="h-4 w-4 text-[#9B3B2E]" />
+            Chỉnh sửa tên đề, thời gian làm bài, lịch mở/đóng & phân Khối/Mã lớp
+          </summary>
+          <form action={updateQuizSettings} className="mt-4 grid gap-3 sm:grid-cols-2">
+            <input type="hidden" name="quizId" value={quiz.id} />
+            <input
+              name="title"
+              required
+              defaultValue={quiz.title}
+              placeholder="Tên đề luyện tập"
+              className="rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm sm:col-span-2"
+            />
+            <textarea
+              name="description"
+              rows={2}
+              defaultValue={quiz.description}
+              placeholder="Mô tả / lưu ý cho học sinh"
+              className="rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm sm:col-span-2"
+            />
+            <div className="sm:col-span-2">
+              <ClassTargetSelector
+                classGroups={classGroupOptions}
+                courses={courseOptions}
+                defaultGrade={quiz.targetGrade}
+                defaultClassGroupId={quiz.classGroupId ?? ""}
+                defaultCourseId={quiz.courseId ?? ""}
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-[#6B635B]">
+                Thời gian (phút)
+              </label>
+              <input
+                name="durationMinutes"
+                type="number"
+                min={1}
+                defaultValue={quiz.durationMinutes}
+                className="mt-0.5 w-full rounded-xl border border-[#D8CEC0] px-3 py-1.5 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-[#6B635B]">
+                Số lần làm tối đa
+              </label>
+              <input
+                name="maxAttempts"
+                type="number"
+                min={1}
+                defaultValue={quiz.maxAttempts}
+                className="mt-0.5 w-full rounded-xl border border-[#D8CEC0] px-3 py-1.5 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-[#6B635B]">
+                Thời điểm mở đề
+              </label>
+              <input
+                name="openAt"
+                type="datetime-local"
+                defaultValue={toDateTimeLocal(quiz.openAt)}
+                className="mt-0.5 w-full rounded-xl border border-[#D8CEC0] px-3 py-1.5 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-[#6B635B]">
+                Thời điểm đóng đề
+              </label>
+              <input
+                name="closeAt"
+                type="datetime-local"
+                defaultValue={toDateTimeLocal(quiz.closeAt)}
+                className="mt-0.5 w-full rounded-xl border border-[#D8CEC0] px-3 py-1.5 text-sm"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#2F5D50] px-4 py-2 text-xs font-semibold text-white hover:bg-[#244A3F]"
+              >
+                <Save className="h-3.5 w-3.5" /> Lưu thông tin đề
+              </button>
+            </div>
+          </form>
+        </details>
+      </section>
 
       {/* AI Gemini bóc câu hỏi & ngữ liệu từ Word / PDF / Ảnh thẳng vào đề này */}
       <AiExamImporter targetQuizId={quiz.id} compact />

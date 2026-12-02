@@ -9,6 +9,7 @@ import {
   deleteMaterial,
   toggleMaterialPublic,
   updateCourseTarget,
+  updateLesson,
   updateMaterial,
 } from "@/app/quan-tri/actions";
 import { DriveFolderImporter } from "@/components/DriveFolderImporter";
@@ -409,6 +410,61 @@ export default async function AdminCoursesPage() {
                         ))}
                       </div>
                     )}
+
+                    <details className="mt-2">
+                      <summary className="cursor-pointer text-xs font-semibold text-[#2F5D50] hover:underline">
+                        Sửa bài giảng (Link YouTube / Tóm tắt)
+                      </summary>
+                      <form
+                        action={updateLesson}
+                        className="mt-2 grid gap-2 rounded-xl border border-[#E4DBCE] bg-white p-3 sm:grid-cols-4"
+                      >
+                        <input type="hidden" name="id" value={lesson.id} />
+                        <input
+                          name="title"
+                          required
+                          defaultValue={lesson.title}
+                          placeholder="Tên bài giảng"
+                          className="rounded-lg border border-[#D8CEC0] px-2.5 py-1.5 text-xs sm:col-span-3"
+                        />
+                        <input
+                          name="order"
+                          type="number"
+                          defaultValue={lesson.order}
+                          placeholder="Thứ tự"
+                          className="rounded-lg border border-[#D8CEC0] px-2.5 py-1.5 text-xs"
+                        />
+                        <input
+                          name="youtubeUrl"
+                          defaultValue={lesson.youtubeUrl ?? ""}
+                          placeholder="Link YouTube"
+                          className="rounded-lg border border-[#D8CEC0] px-2.5 py-1.5 text-xs sm:col-span-4"
+                        />
+                        <textarea
+                          name="summaryMarkdown"
+                          rows={3}
+                          defaultValue={lesson.summaryMarkdown}
+                          placeholder="Tóm tắt lý thuyết"
+                          className="rounded-lg border border-[#D8CEC0] px-2.5 py-1.5 text-xs sm:col-span-4"
+                        />
+                        <div className="flex items-center justify-between sm:col-span-4">
+                          <label className="flex items-center gap-1.5 text-xs text-[#4A433C]">
+                            <input
+                              type="checkbox"
+                              name="isPublic"
+                              defaultChecked={lesson.isPublic}
+                            />
+                            Hiển thị mẫu ở trang chủ
+                          </label>
+                          <button
+                            type="submit"
+                            className="rounded-lg bg-[#2F5D50] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#244A3F]"
+                          >
+                            Lưu bài giảng
+                          </button>
+                        </div>
+                      </form>
+                    </details>
                   </div>
                 ))
               )}

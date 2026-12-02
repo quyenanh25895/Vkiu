@@ -4,6 +4,7 @@ import { requireAuth } from "@/lib/auth-guard";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { MaterialCard } from "@/components/MaterialCard";
+import { ChangePasswordForm } from "@/components/ChangePasswordForm";
 import { formatDateTimeVN } from "@/lib/utils";
 import {
   AlertTriangle,
@@ -14,6 +15,7 @@ import {
   Clock,
   FileText,
   FolderLock,
+  KeyRound,
   PlayCircle,
 } from "lucide-react";
 
@@ -340,8 +342,8 @@ export default async function ClassroomDashboardPage({
                   <tr className="border-b border-[#EFE8DD] text-xs uppercase text-[#6B635B]">
                     <th className="py-2 pr-4">Bài tập</th>
                     <th className="py-2 pr-4">Điểm</th>
-                    <th className="py-2 pr-4">Đúng</th>
-                    <th className="py-2">Thời điểm nộp</th>
+                    <th className="py-2 pr-4">Thời điểm nộp</th>
+                    <th className="py-2">Chi tiết</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F4EFE6]">
@@ -356,15 +358,26 @@ export default async function ClassroomDashboardPage({
                         </Link>
                       </td>
                       <td className="py-2.5 pr-4">
-                        <span className="rounded-lg bg-[#EDF5F2] px-2.5 py-1 text-xs font-bold text-[#2F5D50]">
-                          {sub.score.toFixed(1)}
-                        </span>
+                        {sub.gradingStatus === "PENDING_REVIEW" ? (
+                          <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
+                            Chờ cô chấm
+                          </span>
+                        ) : (
+                          <span className="rounded-lg bg-[#EDF5F2] px-2.5 py-1 text-xs font-bold text-[#2F5D50]">
+                            {sub.score.toFixed(1)}
+                          </span>
+                        )}
                       </td>
-                      <td className="py-2.5 pr-4 text-xs text-[#544C44]">
-                        {sub.correctCount}/{sub.totalQuestions}
-                      </td>
-                      <td className="py-2.5 text-xs text-[#6B635B]">
+                      <td className="py-2.5 pr-4 text-xs text-[#6B635B]">
                         {formatDateTimeVN(sub.submittedAt)}
+                      </td>
+                      <td className="py-2.5">
+                        <Link
+                          href={`/lop-hoc/bai-lam/${sub.id}`}
+                          className="text-xs font-semibold text-[#9B3B2E] hover:underline"
+                        >
+                          Xem bài chấm →
+                        </Link>
                       </td>
                     </tr>
                   ))}
@@ -373,6 +386,19 @@ export default async function ClassroomDashboardPage({
             </div>
           </section>
         )}
+
+        {/* Bảo mật tài khoản: Đổi mật khẩu */}
+        <section className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs">
+          <details>
+            <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-bold text-[#1F2421]">
+              <KeyRound className="h-4 w-4 text-[#2F5D50]" />
+              Đổi mật khẩu tài khoản của bạn
+            </summary>
+            <div className="mt-4 max-w-lg">
+              <ChangePasswordForm />
+            </div>
+          </details>
+        </section>
       </main>
 
       <Footer />

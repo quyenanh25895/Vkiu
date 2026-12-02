@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { ConsultationForm } from "@/components/ConsultationForm";
+import { getSiteSettings } from "@/lib/site-settings";
 import { getYouTubeEmbedUrl } from "@/lib/utils";
 import {
   Award,
@@ -19,7 +20,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const [announcements, classGroups, sampleLessons, publicMaterialsCount] =
+  const [announcements, classGroups, sampleLessons, publicMaterialsCount, settings] =
     await Promise.all([
       prisma.announcement.findMany({
         where: { isPublic: true },
@@ -36,7 +37,15 @@ export default async function HomePage() {
         take: 2,
       }),
       prisma.material.count({ where: { isPublic: true } }),
+      getSiteSettings(),
     ]);
+
+  const teacherInitials = settings.teacherName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(-2)
+    .map((w) => w[0]?.toUpperCase() ?? "")
+    .join("");
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -56,8 +65,8 @@ export default async function HomePage() {
               </h1>
               <p className="mt-4 max-w-2xl text-base leading-relaxed text-[#544C44] sm:text-lg">
                 Nền tảng học tập trực tuyến đồng hành cùng học sinh lớp học thêm của{" "}
-                <strong className="text-[#1F2421]">Cô Nguyễn Minh Anh</strong>: xem lại bài giảng video,
-                tải giáo án chọn lọc và luyện tập trắc nghiệm kiến thức văn học mọi lúc mọi nơi.
+                <strong className="text-[#1F2421]">{settings.teacherName}</strong>: xem lại bài giảng video,
+                tải giáo án chọn lọc và luyện tập Đọc hiểu – Tự luận – Trắc nghiệm mọi lúc mọi nơi.
               </p>
 
               <div className="mt-7 flex flex-wrap gap-3">
@@ -97,14 +106,14 @@ export default async function HomePage() {
               <div className="rounded-2xl border border-[#E4DBCE] bg-white p-6 shadow-sm">
                 <div className="flex items-center gap-3 border-b border-[#EFE8DD] pb-4">
                   <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#F3ECE1] font-literary text-lg font-bold text-[#9B3B2E]">
-                    MA
+                    {teacherInitials || "GV"}
                   </div>
                   <div>
                     <h2 className="font-literary text-lg font-bold text-[#1F2421]">
-                      Cô Nguyễn Minh Anh
+                      {settings.teacherName}
                     </h2>
                     <p className="text-xs text-[#6B635B]">
-                      Thạc sĩ Văn học • Giáo viên Ngữ văn THCS & THPT
+                      {settings.teacherTitle}
                     </p>
                   </div>
                 </div>
@@ -131,7 +140,7 @@ export default async function HomePage() {
                 </ul>
 
                 <blockquote className="mt-5 rounded-xl bg-[#FAF7F2] p-4 font-literary text-sm italic text-[#544C44] border-l-3 border-[#9B3B2E]">
-                  “Văn chương không phải những trang chữ thuộc lòng, mà là cách ta gọi tên cảm xúc và suy nghĩ của chính mình một cách mạch lạc nhất.”
+                  “{settings.teacherQuote}”
                 </blockquote>
               </div>
             </div>

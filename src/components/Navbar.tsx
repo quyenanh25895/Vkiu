@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { auth, signOut } from "@/auth";
+import { getSiteSettings } from "@/lib/site-settings";
 import { BookOpen, GraduationCap, LayoutDashboard, LogIn, LogOut, ShieldCheck } from "lucide-react";
 
 export async function Navbar() {
-  const session = await auth();
+  const [session, settings] = await Promise.all([auth(), getSiteSettings()]);
   const user = session?.user;
 
   return (
@@ -15,10 +16,10 @@ export async function Navbar() {
           </span>
           <div className="leading-tight">
             <span className="font-literary block text-base font-bold text-[#1F2421] sm:text-lg">
-              Lớp Ngữ Văn
+              {settings.brandName}
             </span>
             <span className="block text-xs text-[#6B635B]">
-              Cô Nguyễn Minh Anh
+              {settings.teacherName}
             </span>
           </div>
         </Link>
