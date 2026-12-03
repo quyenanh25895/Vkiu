@@ -4,16 +4,49 @@ import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import { formatDateTimeVN, groupQuestionsBySection } from "@/lib/utils";
 
+export interface AttachedPdfFile {
+  name: string;
+  dataUrl: string;
+}
+
 export interface EssayAnswerPayload {
   text?: string;
   fileUrl?: string;
   imageDataUrl?: string;
   imageDataUrls?: string[];
   pdfDataUrl?: string;
+  pdfFiles?: AttachedPdfFile[];
   fileName?: string;
 }
 
 export type AnyAnswerPayload = "A" | "B" | "C" | "D" | EssayAnswerPayload;
+
+export function getEssayPdfList(essay?: EssayAnswerPayload | null): AttachedPdfFile[] {
+  if (!essay) return [];
+  const list: AttachedPdfFile[] = [];
+  if (Array.isArray(essay.pdfFiles)) {
+    for (const item of essay.pdfFiles) {
+      if (
+        item &&
+        typeof item.dataUrl === "string" &&
+        item.dataUrl.startsWith("data:application/pdf;base64,")
+      ) {
+        list.push({ name: item.name || "bai-lam.pdf", dataUrl: item.dataUrl });
+      }
+    }
+  }
+  if (
+    essay.pdfDataUrl &&
+    essay.pdfDataUrl.startsWith("data:application/pdf;base64,") &&
+    !list.some((item) => item.dataUrl === essay.pdfDataUrl)
+  ) {
+    list.push({
+      name: essay.fileName || "bai-lam.pdf",
+      dataUrl: essay.pdfDataUrl,
+    });
+  }
+  return list;
+}
 
 export function getEssayImageList(essay?: EssayAnswerPayload | null): string[] {
   if (!essay) return [];
@@ -160,11 +193,13 @@ export async function buildConsolidatedSubmissionPdf(
 
   let page: PDFPage = pdfDoc.addPage([A4_WIDTH, A4_HEIGHT]);
   let cursorY = A4_HEIGHT - MARGIN;
+  let needsFreshPage = false;
 
   const ensureSpace = (neededHeight: number) => {
-    if (cursorY - neededHeight < MARGIN) {
+    if (needsFreshPage || cursorY - neededHeight < MARGIN) {
       page = pdfDoc.addPage([A4_WIDTH, A4_HEIGHT]);
       cursorY = A4_HEIGHT - MARGIN;
+      needsFreshPage = false;
     }
   };
 
@@ -370,15 +405,13 @@ export async function buildConsolidatedSubmissionPdf(
           }
         }
 
-        // Ghép toàn bộ trang từ file PDF học sinh đính kèm vào chung 1 file PDF tổng hợp
-        if (essay.pdfDataUrl) {
-          const parsed = parseDataUrl(essay.pdfDataUrl);
+        // Ghép toàn bộ trang từ TẤT CẢ file PDF học sinh đính kèm vào chung 1 file PDF tổng hợp
+        const pdfList = getEssayPdfList(essay);
+        for (let pdfIdx = 0; pdfIdx < pdfList.length; pdfIdx++) {
+          const pdfItem = pdfList[pdfIdx];
+          const parsed = parseDataUrl(pdfItem.dataUrl);
           if (parsed) {
             try {
-              drawLines(
-                `(Kèm các trang PDF bài làm: ${essay.fileName || "bai-lam.pdf"} ở trang tiếp theo)`,
-                { size: 9.5, indent: 12, color: rgb(0.18, 0.36, 0.31) }
-              );
               const attachedPdf = await PDFDocument.load(parsed.bytes, {
                 ignoreEncryption: true,
               });
@@ -386,14 +419,21 @@ export async function buildConsolidatedSubmissionPdf(
                 attachedPdf,
                 attachedPdf.getPageIndices()
               );
-              for (const cp of copiedPages) {
-                pdfDoc.addPage(cp);
+              if (copiedPages.length > 0) {
+                drawLines(
+                  `(Kèm các trang PDF bài làm${
+                    pdfList.length > 1 ? ` [${pdfIdx + 1}/${pdfList.length}]` : ""
+                  }: ${pdfItem.name} ở trang tiếp theo)`,
+                  { size: 9.5, indent: 12, color: rgb(0.18, 0.36, 0.31) }
+                );
+                for (const cp of copiedPages) {
+                  pdfDoc.addPage(cp);
+                }
+                // Đánh dấu tạo trang A4 mới lười (lazy) khi có nội dung kế tiếp, tránh dư trang trắng ở cuối PDF
+                needsFreshPage = true;
               }
-              // Sau khi ghép trang PDF ngoài, tạo trang mới sạch để viết câu kế tiếp
-              page = pdfDoc.addPage([A4_WIDTH, A4_HEIGHT]);
-              cursorY = A4_HEIGHT - MARGIN;
             } catch {
-              drawLines("[Không thể ghép file PDF đính kèm]", {
+              drawLines(`[Không thể ghép file PDF đính kèm: ${pdfItem.name}]`, {
                 size: 9.5,
                 indent: 12,
                 color: rgb(0.7, 0.2, 0.2),
@@ -406,7 +446,7 @@ export async function buildConsolidatedSubmissionPdf(
           !essay.text?.trim() &&
           !essay.fileUrl?.trim() &&
           imageList.length === 0 &&
-          !essay.pdfDataUrl
+          pdfList.length === 0
         ) {
           drawLines("(Học sinh chưa trả lời câu này)", {
             size: 10,

@@ -39,12 +39,18 @@ const pdfDataUrlSchema = z
     message: "Tệp PDF đính kèm không hợp lệ",
   });
 
+const attachedPdfSchema = z.object({
+  name: z.string().max(255),
+  dataUrl: pdfDataUrlSchema,
+});
+
 const essayAnswerSchema = z.object({
   text: z.string().max(30000).optional(),
   fileUrl: safeHttpUrlSchema,
   imageDataUrl: imageDataUrlSchema.optional(),
   imageDataUrls: z.array(imageDataUrlSchema).max(6).optional(),
-  pdfDataUrl: pdfDataUrlSchema.optional(), // File PDF đính kèm (tối đa ~2.5MB gốc)
+  pdfDataUrl: pdfDataUrlSchema.optional(), // Tương thích ngược bản cũ
+  pdfFiles: z.array(attachedPdfSchema).max(4).optional(), // Hỗ trợ nhiều file PDF/câu
   fileName: z.string().max(255).optional(),
 });
 
@@ -172,12 +178,33 @@ export async function POST(
           };
         }
 
+        const essayObj =
+          typeof ans === "object" && ans !== null ? ans : null;
+        const pdfNames = essayObj
+          ? [
+              ...(essayObj.pdfFiles?.map((p) => p.name) ?? []),
+              ...(essayObj.pdfDataUrl ? [essayObj.fileName || "bai-lam.pdf"] : []),
+            ]
+          : [];
+
+        // Không trả ngược chuỗi PDF base64 nặng trong JSON response (tránh vượt giới hạn 4.5MB response của Vercel)
+        const lightEssayAnswer = essayObj
+          ? {
+              text: essayObj.text,
+              fileUrl: essayObj.fileUrl,
+              imageDataUrl: safeSubmissionPdfUrl ? undefined : essayObj.imageDataUrl,
+              imageDataUrls: safeSubmissionPdfUrl ? undefined : essayObj.imageDataUrls,
+              fileName: essayObj.fileName,
+              pdfFileNames: pdfNames.length > 0 ? pdfNames : undefined,
+            }
+          : null;
+
         return {
           questionId: q.id,
           questionType: q.questionType,
           maxScore: q.maxScore,
           selectedOption: null,
-          essayAnswer: typeof ans === "object" && ans !== null ? ans : null,
+          essayAnswer: lightEssayAnswer,
           correctOption: "",
           isCorrect: null,
           explanationMarkdown: canReveal ? q.explanationMarkdown : "",

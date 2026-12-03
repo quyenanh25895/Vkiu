@@ -35,12 +35,19 @@ export interface PublicQuestion {
   optionD: string;
 }
 
+export interface AttachedPdfFile {
+  name: string;
+  dataUrl: string;
+}
+
 export interface EssayAnswer {
   text?: string;
   fileUrl?: string;
   imageDataUrl?: string;
   imageDataUrls?: string[];
   pdfDataUrl?: string;
+  pdfFiles?: AttachedPdfFile[];
+  pdfFileNames?: string[];
   fileName?: string;
 }
 
@@ -62,6 +69,33 @@ function getEssayImages(essay?: EssayAnswer | null): string[] {
     !list.includes(essay.imageDataUrl)
   ) {
     list.push(essay.imageDataUrl);
+  }
+  return list;
+}
+
+function getEssayPdfs(essay?: EssayAnswer | null): AttachedPdfFile[] {
+  if (!essay) return [];
+  const list: AttachedPdfFile[] = [];
+  if (Array.isArray(essay.pdfFiles)) {
+    for (const item of essay.pdfFiles) {
+      if (
+        item &&
+        typeof item.dataUrl === "string" &&
+        item.dataUrl.startsWith("data:application/pdf;base64,")
+      ) {
+        list.push({ name: item.name || "bai-lam.pdf", dataUrl: item.dataUrl });
+      }
+    }
+  }
+  if (
+    essay.pdfDataUrl &&
+    essay.pdfDataUrl.startsWith("data:application/pdf;base64,") &&
+    !list.some((item) => item.dataUrl === essay.pdfDataUrl)
+  ) {
+    list.push({
+      name: essay.fileName || "bai-lam.pdf",
+      dataUrl: essay.pdfDataUrl,
+    });
   }
   return list;
 }
@@ -125,7 +159,7 @@ function isQuestionAnswered(val?: AnswerValue): boolean {
     (val.text && val.text.trim().length > 0) ||
       (val.fileUrl && val.fileUrl.trim().length > 0) ||
       getEssayImages(val).length > 0 ||
-      val.pdfDataUrl
+      getEssayPdfs(val).length > 0
   );
 }
 
@@ -182,12 +216,15 @@ export function QuizRunner({
   const [submitting, setSubmitting] = useState(false);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState<string | null>(null);
+  const [questionWarnings, setQuestionWarnings] = useState<Record<string, string>>({});
   const [result, setResult] = useState<GradedResult | null>(null);
   const [showPassage, setShowPassage] = useState(true);
   const [uploadingQId, setUploadingQId] = useState<string | null>(null);
 
   const autoSubmittedRef = useRef(false);
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const answersRef = useRef(answers);
+  answersRef.current = answers;
 
   const started = attemptId !== null;
   const essayCount = questions.filter((q) => q.questionType === "ESSAY").length;
@@ -340,15 +377,31 @@ export function QuizRunner({
     }
   }
 
+  function persistLightDraft(currentAttemptId: string, next: Record<string, AnswerValue>) {
+    try {
+      const light: Record<string, AnswerValue> = {};
+      for (const [k, v] of Object.entries(next)) {
+        if (typeof v === "string") {
+          light[k] = v;
+        } else {
+          light[k] = {
+            text: v.text,
+            fileUrl: v.fileUrl,
+            fileName: v.fileName,
+          };
+        }
+      }
+      localStorage.setItem(storageKey, JSON.stringify({ attemptId: currentAttemptId, answers: light }));
+    } catch {
+      // ignore quota
+    }
+  }
+
   function updateAnswer(questionId: string, value: AnswerValue) {
     if (!attemptId) return;
     setAnswers((prev) => {
       const next = { ...prev, [questionId]: value };
-      try {
-        localStorage.setItem(storageKey, JSON.stringify({ attemptId, answers: next }));
-      } catch {
-        // ignore quota
-      }
+      persistLightDraft(attemptId, next);
       scheduleServerAutosave(attemptId, next);
       return next;
     });
@@ -368,11 +421,7 @@ export function QuizRunner({
       const patch =
         typeof patchOrUpdater === "function" ? patchOrUpdater(base) : patchOrUpdater;
       const next = { ...prev, [questionId]: { ...base, ...patch } };
-      try {
-        localStorage.setItem(storageKey, JSON.stringify({ attemptId, answers: next }));
-      } catch {
-        // ignore quota
-      }
+      persistLightDraft(attemptId, next);
       scheduleServerAutosave(attemptId, next);
       return next;
     });
@@ -386,72 +435,138 @@ export function QuizRunner({
     const files = Array.from(e.target.files ?? []);
     if (files.length === 0) return;
     setError(null);
+    setQuestionWarnings((prev) => {
+      if (!prev[questionId]) return prev;
+      const next = { ...prev };
+      delete next[questionId];
+      return next;
+    });
     setUploadingQId(questionId);
 
     try {
-      const pdfFile = files.find(
+      const warnings: string[] = [];
+      const selectedPdfs = files.filter(
         (f) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf")
       );
-      if (pdfFile) {
-        if (pdfFile.size > 2.5 * 1024 * 1024) {
-          setError(
-            "File PDF đính kèm tối đa 2.5 MB để đảm bảo nộp bài nhanh. Nếu file lớn hơn, hãy dán link Google Drive vào ô bên cạnh."
-          );
-          return;
-        }
-        const pdfDataUrl = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onerror = () => reject(new Error("Không đọc được file PDF."));
-          reader.onload = () => resolve(String(reader.result));
-          reader.readAsDataURL(pdfFile);
-        });
-        updateEssayField(questionId, {
-          pdfDataUrl,
-          fileName: pdfFile.name,
-        });
-        return;
-      }
-
-      const imageFiles = files.filter((f) => f.type.startsWith("image/"));
-      if (imageFiles.length > 0) {
-        const compressed: string[] = [];
-        for (const imgFile of imageFiles.slice(0, 6)) {
-          compressed.push(await compressImageToDataUrl(imgFile));
-        }
-
-        let limitWarning: string | null = null;
-        updateEssayField(questionId, (prevEssay) => {
-          const existingImages = getEssayImages(prevEssay);
-          const remainingSlots = Math.max(0, 6 - existingImages.length);
-          if (remainingSlots === 0) {
-            limitWarning =
-              "Mỗi câu tự luận chỉ đính kèm tối đa 6 ảnh chụp. Hãy xóa bớt ảnh cũ nếu cần thêm.";
-            return {};
-          }
-          const added = compressed.slice(0, remainingSlots);
-          const mergedImages = [...existingImages, ...added];
-          if (imageFiles.length > remainingSlots) {
-            limitWarning =
-              "Đã đính kèm tối đa 6 ảnh cho câu hỏi này; các ảnh vượt quá đã được bỏ qua.";
-          }
-          return {
-            imageDataUrls: mergedImages,
-            imageDataUrl: undefined,
-            fileName: `${mergedImages.length} ảnh bài làm`,
-          };
-        });
-
-        if (limitWarning) {
-          setError(limitWarning);
-        }
-        return;
-      }
-
-      setError(
-        "Để tự động gộp vào 1 file PDF duy nhất, vui lòng chọn Ảnh chụp (.jpg/.png) hoặc file .PDF (hoặc dán link Google Drive/Docs vào ô bên cạnh)."
+      const selectedImages = files.filter((f) => f.type.startsWith("image/"));
+      const unsupportedFiles = files.filter(
+        (f) => !selectedPdfs.includes(f) && !selectedImages.includes(f)
       );
+
+      if (unsupportedFiles.length > 0) {
+        warnings.push(
+          `Bỏ qua ${unsupportedFiles.length} tệp không hỗ trợ (${unsupportedFiles
+            .map((f) => f.name)
+            .join(", ")}). Chỉ hỗ trợ Ảnh (.jpg/.png) và PDF.`
+        );
+      }
+
+      // Đọc từng file PDF hợp lệ (<= 2.5 MB) và chuẩn hóa prefix data:application/pdf;base64,
+      const preparedPdfs: AttachedPdfFile[] = [];
+      for (const pdfFile of selectedPdfs.slice(0, 4)) {
+        if (pdfFile.size > 2.5 * 1024 * 1024) {
+          warnings.push(
+            `File "${pdfFile.name}" vượt quá 2.5 MB — hãy nén nhỏ hơn hoặc dán link Google Drive.`
+          );
+          continue;
+        }
+        try {
+          const rawDataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onerror = () => reject(new Error(`Không đọc được file "${pdfFile.name}".`));
+            reader.onload = () => resolve(String(reader.result));
+            reader.readAsDataURL(pdfFile);
+          });
+          const commaIdx = rawDataUrl.indexOf(",");
+          const base64Part = commaIdx >= 0 ? rawDataUrl.slice(commaIdx + 1).trim() : "";
+          if (!base64Part) {
+            warnings.push(`File "${pdfFile.name}" bị rỗng hoặc lỗi.`);
+            continue;
+          }
+          preparedPdfs.push({
+            name: pdfFile.name,
+            dataUrl: `data:application/pdf;base64,${base64Part}`,
+          });
+        } catch {
+          warnings.push(`Không đọc được file "${pdfFile.name}".`);
+        }
+      }
+
+      // Nén từng file ảnh hợp lệ (bọc riêng từng file để 1 ảnh lỗi không làm hủy cả nhóm)
+      const preparedImages: string[] = [];
+      for (const imgFile of selectedImages.slice(0, 6)) {
+        try {
+          preparedImages.push(await compressImageToDataUrl(imgFile));
+        } catch {
+          warnings.push(`Không đọc được ảnh "${imgFile.name}".`);
+        }
+      }
+
+      if (preparedPdfs.length > 0 || preparedImages.length > 0) {
+        // Đọc state mới nhất qua answersRef sau các bước await để tránh stale closure
+        const latestAnswers = answersRef.current;
+        const currentRaw = latestAnswers[questionId];
+        const currentEssay: EssayAnswer =
+          typeof currentRaw === "object" && currentRaw !== null ? currentRaw : {};
+        const existingPdfs = getEssayPdfs(currentEssay);
+        const existingImgs = getEssayImages(currentEssay);
+
+        const pdfSlots = Math.max(0, 4 - existingPdfs.length);
+        const imgSlots = Math.max(0, 6 - existingImgs.length);
+
+        if (selectedPdfs.length > pdfSlots) {
+          warnings.push("Mỗi câu tự luận đính kèm tối đa 4 file PDF.");
+        }
+        if (selectedImages.length > imgSlots) {
+          warnings.push("Mỗi câu tự luận đính kèm tối đa 6 trang ảnh.");
+        }
+
+        const pdfsToAdd = preparedPdfs.slice(0, pdfSlots);
+        const imgsToAdd = preparedImages.slice(0, imgSlots);
+
+        const candidatePdfs = [...existingPdfs, ...pdfsToAdd];
+        const candidateImgs = [...existingImgs, ...imgsToAdd];
+        const candidateAnswers = {
+          ...latestAnswers,
+          [questionId]: {
+            ...currentEssay,
+            pdfFiles: candidatePdfs.length > 0 ? candidatePdfs : undefined,
+            pdfDataUrl: undefined,
+            imageDataUrls: candidateImgs.length > 0 ? candidateImgs : undefined,
+            imageDataUrl: undefined,
+          },
+        };
+        const totalSize = JSON.stringify({ attemptId, answers: candidateAnswers }).length;
+
+        if (totalSize > 3_850_000) {
+          warnings.push(
+            "Tổng dung lượng ảnh/PDF của cả bài vượt quá 3.8 MB. Hãy giảm bớt file hoặc dán link Google Drive."
+          );
+        } else if (pdfsToAdd.length > 0 || imgsToAdd.length > 0) {
+          updateEssayField(questionId, (prevEssay) => {
+            const curPdfs = getEssayPdfs(prevEssay);
+            const curImgs = getEssayImages(prevEssay);
+            const mergedPdfs = [...curPdfs, ...pdfsToAdd].slice(0, 4);
+            const mergedImgs = [...curImgs, ...imgsToAdd].slice(0, 6);
+            return {
+              pdfFiles: mergedPdfs.length > 0 ? mergedPdfs : undefined,
+              pdfDataUrl: undefined,
+              imageDataUrls: mergedImgs.length > 0 ? mergedImgs : undefined,
+              imageDataUrl: undefined,
+            };
+          });
+        }
+      }
+
+      if (warnings.length > 0) {
+        const msg = warnings.join(" ");
+        setQuestionWarnings((prev) => ({ ...prev, [questionId]: msg }));
+        setError(msg);
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không thể xử lý tệp bài làm.");
+      const msg = err instanceof Error ? err.message : "Không thể xử lý tệp bài làm.";
+      setQuestionWarnings((prev) => ({ ...prev, [questionId]: msg }));
+      setError(msg);
     } finally {
       setUploadingQId(null);
       e.target.value = "";
@@ -650,6 +765,15 @@ export function QuizRunner({
                         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                         Mở link file đáp án đã đính kèm
                       </a>
+                    )}
+                    {rev?.essayAnswer?.pdfFileNames && rev.essayAnswer.pdfFileNames.length > 0 && (
+                      <div className="space-y-1">
+                        {rev.essayAnswer.pdfFileNames.map((pdfName, pIdx) => (
+                          <p key={pIdx} className="text-xs font-semibold text-[#244F44]">
+                            📄 Đã nộp file PDF: {pdfName}
+                          </p>
+                        ))}
+                      </div>
                     )}
                     {revImages.length > 0 && (
                       <div className="mt-2 grid gap-3 sm:grid-cols-2">
@@ -858,6 +982,8 @@ export function QuizRunner({
               const essayVal: EssayAnswer =
                 typeof val === "object" && val !== null ? val : {};
               const essayImages = getEssayImages(essayVal);
+              const essayPdfs = getEssayPdfs(essayVal);
+              const qWarn = questionWarnings[q.id];
 
               return (
                 <section
@@ -955,7 +1081,7 @@ export function QuizRunner({
 
                       <div className="space-y-2.5 rounded-xl border border-dashed border-[#D3C5AE] bg-[#F7F1E5]/80 p-3.5">
                         <p className="text-xs font-semibold text-[#44403C]">
-                          Hoặc nộp bài viết tay / file đáp án (chọn được nhiều ảnh — tối đa 6 trang/câu, hoặc file PDF):
+                          Hoặc nộp bài viết tay / file đáp án (chọn được nhiều ảnh — tối đa 6 trang/câu và nhiều file PDF — tối đa 4 file/câu):
                         </p>
                         <div className="flex flex-col gap-2 sm:flex-row">
                           <label className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#244F44] px-3.5 py-2 text-xs font-semibold text-[#FFFDF9] transition-colors hover:bg-[#1B3D34]">
@@ -967,8 +1093,8 @@ export function QuizRunner({
                             ) : (
                               <>
                                 <Camera className="h-4 w-4" aria-hidden="true" />
-                                {essayImages.length > 0
-                                  ? `Thêm ảnh (${essayImages.length}/6) / PDF`
+                                {essayImages.length > 0 || essayPdfs.length > 0
+                                  ? `Thêm ảnh (${essayImages.length}/6) / PDF (${essayPdfs.length}/4)`
                                   : "Chụp ảnh / Tải nhiều ảnh, PDF"}
                               </>
                             )}
@@ -976,7 +1102,7 @@ export function QuizRunner({
                               type="file"
                               accept="image/*,.pdf"
                               multiple
-                              disabled={uploadingQId === q.id}
+                              disabled={uploadingQId !== null}
                               onChange={(e) =>
                                 void handleEssayFileChange(
                                   q.id,
@@ -1002,27 +1128,50 @@ export function QuizRunner({
                           </div>
                         </div>
 
-                        {essayVal.pdfDataUrl && (
-                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#244F44]/25 bg-[#EAF2EF] px-3 py-2 text-xs text-[#244F44]">
-                            <span className="font-semibold">
-                              📄 Đã đính kèm PDF: {essayVal.fileName || "bai-lam.pdf"} (sẽ gộp chung vào 1 file PDF khi nộp bài)
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                updateEssayField(q.id, {
-                                  pdfDataUrl: undefined,
-                                  fileName: undefined,
-                                })
-                              }
-                              className="cursor-pointer font-semibold text-red-700 hover:underline"
-                            >
-                              Gỡ bỏ
-                            </button>
+                        {qWarn && (
+                          <div
+                            role="alert"
+                            className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+                          >
+                            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            <span>{qWarn}</span>
                           </div>
                         )}
 
-                        {essayVal.fileUrl && essayImages.length === 0 && (
+                        {essayPdfs.length > 0 && (
+                          <div className="space-y-1.5">
+                            {essayPdfs.map((pdfItem, pdfIdx) => (
+                              <div
+                                key={`${pdfItem.name}-${pdfIdx}`}
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#244F44]/25 bg-[#EAF2EF] px-3 py-2 text-xs text-[#244F44]"
+                              >
+                                <span className="font-semibold">
+                                  📄 PDF {essayPdfs.length > 1 ? `${pdfIdx + 1}/${essayPdfs.length}` : ""}:{" "}
+                                  {pdfItem.name} (sẽ gộp chung vào 1 file PDF khi nộp bài)
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    updateEssayField(q.id, (prevEssay) => {
+                                      const nextPdfs = getEssayPdfs(prevEssay).filter(
+                                        (_, i) => i !== pdfIdx
+                                      );
+                                      return {
+                                        pdfFiles: nextPdfs.length > 0 ? nextPdfs : undefined,
+                                        pdfDataUrl: undefined,
+                                      };
+                                    });
+                                  }}
+                                  className="cursor-pointer font-semibold text-red-700 hover:underline"
+                                >
+                                  Gỡ bỏ
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {essayVal.fileUrl && essayImages.length === 0 && essayPdfs.length === 0 && (
                           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#244F44]/25 bg-[#EAF2EF] px-3 py-2 text-xs text-[#244F44]">
                             <a
                               href={essayVal.fileUrl}
@@ -1067,14 +1216,15 @@ export function QuizRunner({
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    const nextImgs = essayImages.filter((_, i) => i !== imgIdx);
-                                    updateEssayField(q.id, {
-                                      imageDataUrls: nextImgs.length > 0 ? nextImgs : undefined,
-                                      imageDataUrl: undefined,
-                                      fileName:
-                                        nextImgs.length > 0
-                                          ? `${nextImgs.length} ảnh bài làm`
-                                          : undefined,
+                                    updateEssayField(q.id, (prevEssay) => {
+                                      const nextImgs = getEssayImages(prevEssay).filter(
+                                        (_, i) => i !== imgIdx
+                                      );
+                                      return {
+                                        imageDataUrls:
+                                          nextImgs.length > 0 ? nextImgs : undefined,
+                                        imageDataUrl: undefined,
+                                      };
                                     });
                                   }}
                                   title="Xóa trang ảnh này"
