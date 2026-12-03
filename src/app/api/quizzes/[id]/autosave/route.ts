@@ -2,13 +2,31 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getActiveApiUser } from "@/lib/auth-guard";
+import { canUserAccessQuiz } from "@/lib/quiz-access";
 
 const GRACE_PERIOD_MS = 15 * 1000;
+const MAX_PAYLOAD_CHARS = 4_000_000;
+
+const safeHttpUrlSchema = z
+  .string()
+  .max(1000)
+  .refine((val) => val === "" || /^https?:\/\//i.test(val.trim()), {
+    message: "Link đính kèm phải bắt đầu bằng http:// hoặc https://",
+  })
+  .optional();
+
+const imageDataUrlSchema = z
+  .string()
+  .max(1_200_000)
+  .refine((val) => val.startsWith("data:image/"), {
+    message: "Ảnh đính kèm không hợp lệ",
+  });
 
 const essayAnswerSchema = z.object({
   text: z.string().max(30000).optional(),
-  fileUrl: z.string().max(1000).optional(),
-  imageDataUrl: z.string().max(900000).optional(), // Ảnh nén < ~650KB base64
+  fileUrl: safeHttpUrlSchema,
+  imageDataUrl: imageDataUrlSchema.optional(),
+  imageDataUrls: z.array(imageDataUrlSchema).max(6).optional(),
   fileName: z.string().max(255).optional(),
 });
 
@@ -34,7 +52,15 @@ export async function PATCH(
   const { id: quizId } = await params;
 
   try {
-    const body = await req.json();
+    const rawText = await req.text();
+    if (rawText.length > MAX_PAYLOAD_CHARS) {
+      return NextResponse.json(
+        { error: "Dung lượng bài làm vượt quá giới hạn lưu tạm (4 MB)." },
+        { status: 413 }
+      );
+    }
+
+    const body = JSON.parse(rawText);
     const parsed = autosaveSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "Dữ liệu lưu nháp không hợp lệ" }, { status: 400 });
@@ -47,13 +73,32 @@ export async function PATCH(
         quizId,
         status: "IN_PROGRESS",
       },
-      include: { quiz: { select: { durationMinutes: true } } },
+      include: {
+        quiz: {
+          select: {
+            durationMinutes: true,
+            isPublic: true,
+            targetGrade: true,
+            classGroupId: true,
+            course: {
+              select: { isPublic: true, targetGrade: true, classGroupId: true },
+            },
+          },
+        },
+      },
     });
 
     if (!attempt) {
       return NextResponse.json(
         { error: "Phiên làm bài không tồn tại hoặc đã nộp" },
         { status: 404 }
+      );
+    }
+
+    if (!canUserAccessQuiz(user, attempt.quiz)) {
+      return NextResponse.json(
+        { error: "Đề luyện tập này không thuộc lớp học của bạn" },
+        { status: 403 }
       );
     }
 

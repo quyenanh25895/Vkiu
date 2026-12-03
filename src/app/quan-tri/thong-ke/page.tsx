@@ -1,6 +1,13 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { formatDateTimeVN, formatDuration } from "@/lib/utils";
+import { canUserAccessQuiz } from "@/lib/quiz-access";
+import {
+  formatDateTimeVN,
+  formatDuration,
+  formatScore,
+  formatTargetClassLabel,
+  getQuizScaleMax,
+} from "@/lib/utils";
 import { AlertTriangle, CheckCircle2, ClipboardEdit, Download, FileSpreadsheet, XCircle } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +34,8 @@ export default async function AdminStatsPage({
       select: {
         id: true,
         fullName: true,
-        classGroup: { select: { name: true } },
+        classGroupId: true,
+        classGroup: { select: { name: true, gradeLevel: true } },
       },
       orderBy: { fullName: "asc" },
     }),
@@ -43,11 +51,19 @@ export default async function AdminStatsPage({
           id: true,
           title: true,
           examType: true,
+          isPublic: true,
+          targetGrade: true,
+          classGroupId: true,
+          classGroup: { select: { name: true, classCode: true } },
+          course: {
+            select: { isPublic: true, targetGrade: true, classGroupId: true },
+          },
           questions: {
-            where: { questionType: "MCQ" },
             orderBy: { order: "asc" },
             select: {
               id: true,
+              questionType: true,
+              maxScore: true,
               contentMarkdown: true,
               correctOption: true,
             },
@@ -78,11 +94,32 @@ export default async function AdminStatsPage({
   const submittedUserIds = new Set(
     selectedQuiz?.attempts.map((s) => s.userId) ?? []
   );
-  const notSubmittedStudents = students.filter((st) => !submittedUserIds.has(st.id));
+  // Chỉ lọc những học sinh thuộc đúng Khối/Mã lớp được giao đề
+  const eligibleStudents = selectedQuiz
+    ? students.filter((st) =>
+        canUserAccessQuiz(
+          {
+            role: "STUDENT",
+            classGroupId: st.classGroupId,
+            classGroup: st.classGroup,
+          },
+          selectedQuiz
+        )
+      )
+    : [];
+  const notSubmittedStudents = eligibleStudents.filter(
+    (st) => !submittedUserIds.has(st.id)
+  );
+
+  const selectedScaleMax = selectedQuiz
+    ? getQuizScaleMax(selectedQuiz.questions)
+    : 10;
 
   // Phân tích tỷ lệ sai cho các câu trắc nghiệm của đề đang chọn
   const questionStats =
-    selectedQuiz?.questions.map((q, idx) => {
+    selectedQuiz?.questions
+      .filter((q) => q.questionType === "MCQ")
+      .map((q, idx) => {
       let total = 0;
       let wrong = 0;
       for (const sub of selectedQuiz.attempts) {
@@ -175,13 +212,18 @@ export default async function AdminStatsPage({
         <>
           <div className="grid gap-6 lg:grid-cols-2">
             <section className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs">
-              <h2 className="font-literary flex items-center gap-2 text-lg font-bold text-[#1F2421]">
-                <XCircle className="h-5 w-5 text-amber-600" />
-                Học sinh chưa nộp bài ({notSubmittedStudents.length})
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-literary flex items-center gap-2 text-lg font-bold text-[#1F2421]">
+                  <XCircle className="h-5 w-5 text-amber-600" />
+                  Học sinh chưa nộp bài ({notSubmittedStudents.length}/{eligibleStudents.length})
+                </h2>
+                <span className="rounded-full bg-[#F3ECE1] px-2.5 py-0.5 text-[11px] font-semibold text-[#8F2D22]">
+                  {formatTargetClassLabel(selectedQuiz.targetGrade, selectedQuiz.classGroup)}
+                </span>
+              </div>
               {notSubmittedStudents.length === 0 ? (
                 <p className="mt-3 flex items-center gap-2 text-sm text-[#2F5D50]">
-                  <CheckCircle2 className="h-4 w-4" /> Tất cả học sinh đang hoạt động đều đã nộp bài!
+                  <CheckCircle2 className="h-4 w-4" /> Tất cả học sinh thuộc phạm vi đề này đều đã nộp bài!
                 </p>
               ) : (
                 <ul className="mt-3 divide-y divide-[#F0E9DE] text-sm">
@@ -256,9 +298,13 @@ export default async function AdminStatsPage({
                         {sub.user.classGroup?.name ?? "—"}
                       </td>
                       <td className="py-3 pr-4">
-                        <span className="rounded-lg bg-[#EDF5F2] px-2.5 py-1 text-xs font-bold text-[#2F5D50]">
-                          {sub.score.toFixed(1)}
-                        </span>
+                        {sub.gradingStatus === "PENDING_REVIEW" ? (
+                          <span className="text-xs font-semibold text-amber-800">—</span>
+                        ) : (
+                          <span className="rounded-lg bg-[#EDF5F2] px-2.5 py-1 text-xs font-bold text-[#2F5D50]">
+                            {formatScore(sub.score)} / {selectedScaleMax}
+                          </span>
+                        )}
                       </td>
                       <td className="py-3 pr-4 text-xs">
                         {sub.gradingStatus === "PENDING_REVIEW" ? (

@@ -3,11 +3,13 @@
 import bcrypt from "bcryptjs";
 import Papa from "papaparse";
 import { z } from "zod";
+import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireTeacher } from "@/lib/auth-guard";
 import { extractDriveFileId } from "@/lib/gdrive";
 import { parseBulkQuestionsText } from "@/lib/question-parser";
+import { computeQuizScore, getQuizRevealSettingKey } from "@/lib/quiz-access";
 
 // ============ ZOD SCHEMAS ============
 
@@ -314,6 +316,7 @@ export async function createMaterial(formData: FormData) {
       classGroupId: parsed.data.classGroupId || null,
     },
   });
+  revalidatePath("/");
   revalidatePath("/quan-tri/chuyen-de");
   revalidatePath("/tai-lieu-mien-phi");
   revalidatePath("/lop-hoc");
@@ -324,6 +327,7 @@ export async function deleteMaterial(formData: FormData) {
   const id = idSchema.safeParse(formData.get("id"));
   if (!id.success) return;
   await prisma.material.delete({ where: { id: id.data } });
+  revalidatePath("/");
   revalidatePath("/quan-tri/chuyen-de");
   revalidatePath("/tai-lieu-mien-phi");
   revalidatePath("/lop-hoc");
@@ -371,6 +375,7 @@ export async function updateMaterial(formData: FormData) {
       classGroupId: parsed.data.classGroupId || null,
     },
   });
+  revalidatePath("/");
   revalidatePath("/quan-tri/chuyen-de");
   revalidatePath("/tai-lieu-mien-phi");
   revalidatePath("/lop-hoc");
@@ -386,6 +391,7 @@ export async function toggleMaterialPublic(formData: FormData) {
     where: { id: id.data },
     data: { isPublic: nextPublic },
   });
+  revalidatePath("/");
   revalidatePath("/quan-tri/chuyen-de");
   revalidatePath("/tai-lieu-mien-phi");
   revalidatePath("/lop-hoc");
@@ -436,6 +442,7 @@ export async function bulkImportDriveMaterials(
     })),
   });
 
+  revalidatePath("/");
   revalidatePath("/quan-tri/chuyen-de");
   revalidatePath("/tai-lieu-mien-phi");
   revalidatePath("/lop-hoc");
@@ -493,7 +500,7 @@ export async function createQuiz(formData: FormData) {
   });
   if (!parsed.success) return;
 
-  await prisma.quiz.create({
+  const createdQuiz = await prisma.quiz.create({
     data: {
       title: parsed.data.title,
       description: parsed.data.description,
@@ -508,6 +515,16 @@ export async function createQuiz(formData: FormData) {
       closeAt: parsed.data.closeAt ? new Date(parsed.data.closeAt) : null,
     },
   });
+
+  const revealMode = String(formData.get("answerRevealMode") || "AUTO");
+  if (["AUTO", "AFTER_SUBMIT", "AFTER_GRADED", "AFTER_CLOSE"].includes(revealMode)) {
+    await prisma.appSetting.upsert({
+      where: { key: getQuizRevealSettingKey(createdQuiz.id) },
+      update: { value: revealMode },
+      create: { key: getQuizRevealSettingKey(createdQuiz.id), value: revealMode },
+    });
+  }
+
   revalidatePath("/quan-tri/de-thi");
   revalidatePath("/lop-hoc");
 }
@@ -543,7 +560,12 @@ export async function deleteQuiz(formData: FormData) {
   const id = idSchema.safeParse(formData.get("id"));
   if (!id.success) return;
   await prisma.quiz.delete({ where: { id: id.data } });
+  await prisma.appSetting.deleteMany({
+    where: { key: getQuizRevealSettingKey(id.data) },
+  });
   revalidatePath("/quan-tri/de-thi");
+  revalidatePath("/quan-tri");
+  revalidatePath("/quan-tri/thong-ke");
   revalidatePath("/lop-hoc");
 }
 
@@ -640,11 +662,12 @@ export async function gradeEssayAttempt(formData: FormData) {
     }
   }
 
-  // Quy về thang 10 nếu tổng maxScore khác 10, hoặc giữ nguyên nếu tổng đúng 10
-  const finalScore =
-    totalMax > 0
-      ? Math.round(((totalEarned / totalMax) * 10) * 10) / 10
-      : 0;
+  const hasEssay = attempt.quiz.questions.some((q) => q.questionType === "ESSAY");
+  const { score: finalScore } = computeQuizScore({
+    earned: totalEarned,
+    totalMax,
+    hasEssay,
+  });
 
   await prisma.quizAttempt.update({
     where: { id: attempt.id },
@@ -656,10 +679,41 @@ export async function gradeEssayAttempt(formData: FormData) {
     },
   });
 
+  revalidatePath("/quan-tri");
   revalidatePath(`/quan-tri/cham-bai/${attempt.id}`);
   revalidatePath("/quan-tri/thong-ke");
   revalidatePath("/lop-hoc");
   revalidatePath(`/lop-hoc/bai-tap/${attempt.quizId}`);
+  revalidatePath(`/lop-hoc/bai-lam/${attempt.id}`);
+
+  // Truy vấn trực tiếp bài chờ chấm tiếp theo trên server (không tin cậy ID gửi từ client form)
+  if (formData.get("goNext") === "1") {
+    const nextPending =
+      (await prisma.quizAttempt.findFirst({
+        where: {
+          id: { not: attempt.id },
+          quizId: attempt.quizId,
+          status: "SUBMITTED",
+          gradingStatus: "PENDING_REVIEW",
+        },
+        orderBy: { submittedAt: "asc" },
+        select: { id: true },
+      })) ??
+      (await prisma.quizAttempt.findFirst({
+        where: {
+          id: { not: attempt.id },
+          status: "SUBMITTED",
+          gradingStatus: "PENDING_REVIEW",
+        },
+        orderBy: { submittedAt: "asc" },
+        select: { id: true },
+      }));
+
+    if (nextPending) {
+      redirect(`/quan-tri/cham-bai/${nextPending.id}`);
+    }
+    redirect(`/quan-tri/thong-ke?quizId=${attempt.quizId}`);
+  }
 }
 
 export async function deleteQuestion(formData: FormData) {
@@ -1207,6 +1261,15 @@ export async function updateQuizSettings(formData: FormData) {
       courseId: parsed.data.courseId || null,
     },
   });
+
+  const revealMode = String(formData.get("answerRevealMode") || "");
+  if (["AUTO", "AFTER_SUBMIT", "AFTER_GRADED", "AFTER_CLOSE"].includes(revealMode)) {
+    await prisma.appSetting.upsert({
+      where: { key: getQuizRevealSettingKey(parsed.data.quizId) },
+      update: { value: revealMode },
+      create: { key: getQuizRevealSettingKey(parsed.data.quizId), value: revealMode },
+    });
+  }
 
   revalidatePath(`/quan-tri/de-thi/${parsed.data.quizId}`);
   revalidatePath("/quan-tri/de-thi");

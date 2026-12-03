@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { createQuiz, deleteQuiz } from "@/app/quan-tri/actions";
 import { AiExamImporter } from "@/components/AiExamImporter";
 import { ClassTargetSelector } from "@/components/ClassTargetSelector";
+import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
+import { ANSWER_REVEAL_LABELS } from "@/lib/quiz-access";
 import { formatDateTimeVN, formatTargetClassLabel } from "@/lib/utils";
 import { ClipboardList, Clock, Edit3, Plus, Trash2, Users } from "lucide-react";
 
@@ -155,6 +157,22 @@ export default async function AdminQuizzesPage() {
             />
           </div>
           <div className="sm:col-span-2">
+            <label className="block text-[11px] font-medium text-[#6B635B]">
+              Chế độ công bố đáp án & Hướng dẫn chấm (barem)
+            </label>
+            <select
+              name="answerRevealMode"
+              defaultValue="AUTO"
+              className="mt-0.5 w-full rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm"
+            >
+              {Object.entries(ANSWER_REVEAL_LABELS).map(([val, label]) => (
+                <option key={val} value={val}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="sm:col-span-2">
             <button
               type="submit"
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#9B3B2E] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#7F2E23]"
@@ -219,12 +237,12 @@ export default async function AdminQuizzesPage() {
               </Link>
               <form action={deleteQuiz}>
                 <input type="hidden" name="id" value={quiz.id} />
-                <button
-                  type="submit"
-                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                <ConfirmSubmitButton
+                  confirmMessage={`Xác nhận XÓA VĨNH VIỄN đề "${quiz.title}"?\n\nToàn bộ ${quiz._count.questions} câu hỏi và ${quiz._count.attempts} lượt bài làm / điểm số của học sinh thuộc đề này sẽ bị xóa và không thể khôi phục!`}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
                 >
                   <Trash2 className="h-3.5 w-3.5" /> Xóa đề
-                </button>
+                </ConfirmSubmitButton>
               </form>
             </div>
           </article>

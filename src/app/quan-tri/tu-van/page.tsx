@@ -4,6 +4,7 @@ import {
   deleteAnnouncement,
   updateConsultationStatus,
 } from "@/app/quan-tri/actions";
+import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
 import { CONSULTATION_STATUS_LABELS, formatDateTimeVN } from "@/lib/utils";
 import { Megaphone, MessageSquare, Plus, Trash2 } from "lucide-react";
 
@@ -149,12 +150,13 @@ export default async function AdminConsultationsPage() {
                 </div>
                 <form action={deleteAnnouncement}>
                   <input type="hidden" name="id" value={a.id} />
-                  <button
-                    type="submit"
-                    className="rounded-lg p-1.5 text-[#8C837A] hover:bg-red-50 hover:text-red-600"
+                  <ConfirmSubmitButton
+                    confirmMessage={`Xác nhận xóa thông báo "${a.title}"?`}
+                    title="Xóa thông báo"
+                    className="cursor-pointer rounded-lg p-1.5 text-[#8C837A] hover:bg-red-50 hover:text-red-600"
                   >
                     <Trash2 className="h-4 w-4" />
-                  </button>
+                  </ConfirmSubmitButton>
                 </form>
               </li>
             ))}

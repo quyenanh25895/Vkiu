@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { formatDateTimeVN } from "@/lib/utils";
-import { BookOpen, ClipboardCheck, MessageSquare, Users } from "lucide-react";
+import { formatDateTimeVN, formatScore, getQuizScaleMax } from "@/lib/utils";
+import { BookOpen, ClipboardCheck, ClipboardEdit, MessageSquare, Users } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +10,8 @@ export default async function AdminDashboardPage() {
     studentCount,
     courseCount,
     quizCount,
+    pendingGradingCount,
+    pendingAttempts,
     newConsultations,
     recentSubmissions,
     recentConsultations,
@@ -17,10 +19,27 @@ export default async function AdminDashboardPage() {
     prisma.user.count({ where: { role: "STUDENT" } }),
     prisma.course.count(),
     prisma.quiz.count(),
+    prisma.quizAttempt.count({
+      where: { status: "SUBMITTED", gradingStatus: "PENDING_REVIEW" },
+    }),
+    prisma.quizAttempt.findMany({
+      where: { status: "SUBMITTED", gradingStatus: "PENDING_REVIEW" },
+      include: {
+        user: { select: { fullName: true, classGroup: { select: { name: true } } } },
+        quiz: { select: { title: true } },
+      },
+      orderBy: { submittedAt: "asc" },
+      take: 6,
+    }),
     prisma.consultationRequest.count({ where: { status: "NEW" } }),
     prisma.quizAttempt.findMany({
       where: { status: "SUBMITTED" },
-      include: { user: true, quiz: true },
+      include: {
+        user: true,
+        quiz: {
+          include: { questions: { select: { questionType: true, maxScore: true } } },
+        },
+      },
       orderBy: { submittedAt: "desc" },
       take: 6,
     }),
@@ -36,21 +55,30 @@ export default async function AdminDashboardPage() {
       value: studentCount,
       href: "/quan-tri/hoc-sinh",
       icon: Users,
-      color: "bg-[#2F5D50]/10 text-[#2F5D50]",
+      color: "bg-[#244F44]/10 text-[#244F44]",
     },
     {
       label: "Chuyên đề",
       value: courseCount,
       href: "/quan-tri/chuyen-de",
       icon: BookOpen,
-      color: "bg-[#9B3B2E]/10 text-[#9B3B2E]",
+      color: "bg-[#8F2D22]/10 text-[#8F2D22]",
+    },
+    {
+      label: "Bài chờ chấm",
+      value: pendingGradingCount,
+      href: pendingAttempts[0]
+        ? `/quan-tri/cham-bai/${pendingAttempts[0].id}`
+        : "/quan-tri/thong-ke",
+      icon: ClipboardEdit,
+      color: "bg-amber-100 text-amber-900",
     },
     {
       label: "Đề luyện tập",
       value: quizCount,
       href: "/quan-tri/de-thi",
       icon: ClipboardCheck,
-      color: "bg-amber-100 text-amber-800",
+      color: "bg-[#F1E9DA] text-[#57534E]",
     },
     {
       label: "Tư vấn mới",
@@ -72,28 +100,73 @@ export default async function AdminDashboardPage() {
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {stats.map((item) => {
           const Icon = item.icon;
           return (
             <Link
               key={item.label}
               href={item.href}
-              className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs hover:border-[#9B3B2E]/40 transition-colors"
+              className="editorial-card editorial-card-hover rounded-2xl p-5"
             >
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-[#6B635B]">{item.label}</span>
+                <span className="text-sm font-medium text-[#57534E]">{item.label}</span>
                 <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${item.color}`}>
                   <Icon className="h-4 w-4" />
                 </span>
               </div>
-              <p className="font-literary mt-3 text-3xl font-bold text-[#1F2421]">
+              <p className="font-display mt-3 text-3xl font-bold text-[#1C1917]">
                 {item.value}
               </p>
             </Link>
           );
         })}
       </div>
+
+      {pendingAttempts.length > 0 && (
+        <section className="rounded-2xl border border-amber-300/70 bg-amber-50/70 p-5 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-3">
+            <h2 className="font-display flex items-center gap-2 text-lg font-bold text-amber-950">
+              <ClipboardEdit className="h-5 w-5 text-[#8F2D22]" />
+              Hàng đợi bài tự luận chờ chấm ({pendingGradingCount})
+            </h2>
+            <Link
+              href={`/quan-tri/cham-bai/${pendingAttempts[0].id}`}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#8F2D22] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#732219]"
+            >
+              Chấm bài đầu tiên ngay →
+            </Link>
+          </div>
+          <ul className="mt-2 divide-y divide-amber-200/70">
+            {pendingAttempts.map((item) => (
+              <li
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-[#1C1917]">
+                    {item.user.fullName}{" "}
+                    {item.user.classGroup?.name && (
+                      <span className="font-normal text-xs text-[#57534E]">
+                        ({item.user.classGroup.name})
+                      </span>
+                    )}
+                  </p>
+                  <p className="truncate text-xs text-[#57534E]">
+                    {item.quiz.title} • Nộp lúc {formatDateTimeVN(item.submittedAt)}
+                  </p>
+                </div>
+                <Link
+                  href={`/quan-tri/cham-bai/${item.id}`}
+                  className="shrink-0 rounded-lg border border-[#8F2D22]/30 bg-white px-3 py-1.5 text-xs font-semibold text-[#8F2D22] hover:bg-[#8F2D22] hover:text-white transition-colors"
+                >
+                  Chấm bài
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs">
@@ -116,9 +189,24 @@ export default async function AdminDashboardPage() {
                     <p className="text-xs text-[#6B635B] truncate">{sub.quiz.title}</p>
                   </div>
                   <div className="shrink-0 text-right">
-                    <span className="inline-block rounded-lg bg-[#EDF5F2] px-2.5 py-1 text-xs font-bold text-[#2F5D50]">
-                      {sub.score.toFixed(1)} đ ({sub.correctCount}/{sub.totalQuestions})
-                    </span>
+                    {sub.gradingStatus === "PENDING_REVIEW" ? (
+                      <Link
+                        href={`/quan-tri/cham-bai/${sub.id}`}
+                        className="inline-block rounded-lg bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900 hover:bg-amber-200"
+                      >
+                        Chờ chấm tự luận →
+                      </Link>
+                    ) : (
+                      <Link
+                        href={`/quan-tri/cham-bai/${sub.id}`}
+                        className="inline-block rounded-lg bg-[#EAF2EF] px-2.5 py-1 text-xs font-bold text-[#244F44] hover:underline"
+                      >
+                        {formatScore(sub.score)}/{getQuizScaleMax(sub.quiz.questions)} đ
+                        {sub.gradingStatus === "AUTO_GRADED"
+                          ? ` (${sub.correctCount}/${sub.totalQuestions})`
+                          : ""}
+                      </Link>
+                    )}
                     <p className="mt-0.5 text-[11px] text-[#8C837A]">
                       {formatDateTimeVN(sub.submittedAt)}
                     </p>

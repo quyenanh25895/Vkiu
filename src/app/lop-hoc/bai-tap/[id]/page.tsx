@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-guard";
+import { canUserAccessQuiz } from "@/lib/quiz-access";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { QuizRunner, type AnswerValue } from "@/components/QuizRunner";
-import { formatDateTimeVN, formatDuration } from "@/lib/utils";
+import { formatDateTimeVN, formatDuration, formatScore, getQuizScaleMax } from "@/lib/utils";
 import { ArrowLeft, History, MessageSquareQuote } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -55,6 +56,11 @@ export default async function QuizTakePage({
 
   if (!quiz) notFound();
 
+  // Chặn học sinh lớp/khối khác mở đề qua đường dẫn trực tiếp
+  if (!canUserAccessQuiz(user, quiz)) {
+    redirect("/lop-hoc?denied=1");
+  }
+
   const now = new Date();
   let activeAttemptInit: {
     attemptId: string;
@@ -102,23 +108,25 @@ export default async function QuizTakePage({
     blockReason = `Bạn đã hoàn thành tối đa ${quiz.maxAttempts} lượt làm bài cho đề này.`;
   }
 
+  const scaleMax = getQuizScaleMax(quiz.questions);
+
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />
 
-      <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-8 sm:px-6">
         <div>
           <Link
             href="/lop-hoc"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#9B3B2E] hover:underline"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#8F2D22] hover:underline"
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> Quay lại Lớp học
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Quay lại Lớp học
           </Link>
-          <h1 className="font-literary mt-2 text-2xl font-bold text-[#1F2421]">
+          <h1 className="font-display mt-2 text-3xl font-bold tracking-tight text-[#1C1917] sm:text-4xl">
             {quiz.title}
           </h1>
           {quiz.description && (
-            <p className="mt-1 text-sm text-[#544C44]">{quiz.description}</p>
+            <p className="mt-1.5 text-sm leading-relaxed text-[#57534E]">{quiz.description}</p>
           )}
         </div>
 
@@ -134,46 +142,46 @@ export default async function QuizTakePage({
         />
 
         {mySubmittedAttempts.length > 0 && (
-          <section className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs">
-            <h2 className="font-literary flex items-center gap-2 text-base font-bold text-[#1F2421]">
-              <History className="h-4 w-4 text-[#2F5D50]" />
+          <section className="editorial-card rounded-2xl p-5 sm:p-6">
+            <h2 className="font-display flex items-center gap-2 text-xl font-bold text-[#1C1917]">
+              <History className="h-4 w-4 text-[#244F44]" aria-hidden="true" />
               Các lần làm bài trước đây ({mySubmittedAttempts.length}/{quiz.maxAttempts})
             </h2>
-            <ul className="mt-3 divide-y divide-[#F0E9DE] text-sm">
+            <ul className="mt-3 divide-y divide-[#EFE7D8] text-sm">
               {mySubmittedAttempts.map((sub, idx) => (
-                <li key={sub.id} className="py-3">
+                <li key={sub.id} className="py-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <span className="font-semibold text-[#1F2421]">
+                      <span className="font-semibold text-[#1C1917]">
                         Lần {mySubmittedAttempts.length - idx}
                       </span>
-                      <span className="ml-2 text-xs text-[#6B635B]">
+                      <span className="ml-2 text-xs text-[#57534E]">
                         ({formatDateTimeVN(sub.submittedAt)} • {formatDuration(sub.durationSeconds)})
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
                       {sub.gradingStatus === "PENDING_REVIEW" ? (
-                        <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900">
+                        <span className="rounded-full border border-amber-300/60 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900">
                           Chờ cô chấm tự luận
                         </span>
                       ) : (
-                        <span className="rounded-lg bg-[#EDF5F2] px-2.5 py-1 text-xs font-bold text-[#2F5D50]">
-                          {sub.score.toFixed(1)} điểm
+                        <span className="rounded-lg border border-[#244F44]/20 bg-[#EAF2EF] px-2.5 py-1 text-xs font-bold text-[#244F44]">
+                          {formatScore(sub.score)} / {scaleMax} điểm
                         </span>
                       )}
                       <Link
                         href={`/lop-hoc/bai-lam/${sub.id}`}
-                        className="rounded-lg border border-[#D8CEC0] bg-[#FAF7F2] px-2.5 py-1 text-xs font-semibold text-[#9B3B2E] hover:bg-[#F3ECE1]"
+                        className="rounded-lg border border-[#D3C5AE] bg-[#F7F1E5] px-2.5 py-1 text-xs font-semibold text-[#8F2D22] transition-colors hover:bg-[#EFE6D5]"
                       >
                         Xem chi tiết →
                       </Link>
                     </div>
                   </div>
                   {sub.teacherFeedback && (
-                    <div className="mt-2 flex items-start gap-2 rounded-xl bg-[#FAF7F2] p-3 text-xs text-[#3A332C] border border-[#EFE8DD]">
-                      <MessageSquareQuote className="mt-0.5 h-4 w-4 shrink-0 text-[#9B3B2E]" />
+                    <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-[#E5DCCB] bg-[#F7F1E5] p-3 text-xs leading-relaxed text-[#292524]">
+                      <MessageSquareQuote className="mt-0.5 h-4 w-4 shrink-0 text-[#8F2D22]" aria-hidden="true" />
                       <div>
-                        <span className="font-bold text-[#9B3B2E]">Nhận xét của cô:</span>{" "}
+                        <span className="font-bold text-[#8F2D22]">Nhận xét của cô:</span>{" "}
                         {sub.teacherFeedback}
                       </div>
                     </div>

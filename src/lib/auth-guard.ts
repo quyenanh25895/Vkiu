@@ -41,6 +41,7 @@ export async function getActiveApiUser() {
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
+    include: { classGroup: true },
   });
 
   if (!user || !user.isActive) return null;

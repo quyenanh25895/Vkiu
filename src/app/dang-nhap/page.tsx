@@ -15,43 +15,49 @@ export default async function LoginPage() {
     <div className="flex min-h-screen flex-col">
       <Navbar />
 
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-12">
-        <div className="rounded-3xl border border-[#E8E1D5] bg-white p-7 shadow-sm sm:p-8">
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-12 sm:py-16">
+        <div className="bookplate-frame rounded-3xl p-7 sm:p-9">
           <div className="text-center">
-            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#9B3B2E] text-white">
-              <BookOpen className="h-6 w-6" />
+            <span className="mx-auto flex h-13 w-13 items-center justify-center rounded-2xl bg-[#8F2D22] text-[#FFFDF9] shadow-sm ring-1 ring-[#B8925A]/50">
+              <BookOpen className="h-6 w-6" aria-hidden="true" />
             </span>
-            <h1 className="font-literary mt-4 text-2xl font-bold text-[#1F2421]">
+            <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8F2D22]">
+              Cổng Học Viên Nội Bộ
+            </p>
+            <h1 className="font-display mt-1.5 text-3xl font-bold tracking-tight text-[#1C1917]">
               Đăng nhập {settings.brandName}
             </h1>
-            <p className="mt-1.5 text-sm text-[#6B635B]">
+            <div className="editorial-divider mx-auto my-3 max-w-[140px]">
+              <span className="text-xs" aria-hidden="true">✦</span>
+            </div>
+            <p className="text-sm leading-relaxed text-[#57534E]">
               Sử dụng tài khoản do giáo viên cấp để xem bài giảng, tải giáo án và làm bài tập.
             </p>
           </div>
 
           <div className="mt-6">
-            <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-[#F3ECE1]" />}>
+            <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-[#F1E9DA]" />}>
               <LoginForm />
             </Suspense>
           </div>
 
           {settings.showDemoCredentials && (
-            <div className="mt-6 rounded-xl border border-[#E8E1D5] bg-[#FAF7F2] p-3.5 text-xs text-[#544C44]">
-              <p className="font-semibold text-[#1F2421]">Tài khoản trải nghiệm mẫu:</p>
-              <p className="mt-1">
-                • Giáo viên: <code className="rounded bg-white px-1.5 py-0.5 font-mono">giaovien</code> /{" "}
-                <code className="rounded bg-white px-1.5 py-0.5 font-mono">admin123</code>
+            <div className="mt-6 rounded-2xl border border-[#E5DCCB] bg-[#F7F1E5] p-4 text-xs leading-relaxed text-[#44403C]">
+              <p className="font-semibold text-[#1C1917]">Tài khoản trải nghiệm mẫu:</p>
+              <p className="mt-1.5">
+                • Giáo viên: <code className="rounded border border-[#E5DCCB] bg-[#FFFDF9] px-1.5 py-0.5 font-mono text-[#1C1917]">giaovien</code> /{" "}
+                <code className="rounded border border-[#E5DCCB] bg-[#FFFDF9] px-1.5 py-0.5 font-mono text-[#1C1917]">admin123</code>
               </p>
-              <p className="mt-1">
-                • Học sinh: <code className="rounded bg-white px-1.5 py-0.5 font-mono">hocsinh1</code> /{" "}
-                <code className="rounded bg-white px-1.5 py-0.5 font-mono">123456</code>
+              <p className="mt-1.5">
+                • Học sinh: <code className="rounded border border-[#E5DCCB] bg-[#FFFDF9] px-1.5 py-0.5 font-mono text-[#1C1917]">hocsinh1</code> /{" "}
+                <code className="rounded border border-[#E5DCCB] bg-[#FFFDF9] px-1.5 py-0.5 font-mono text-[#1C1917]">123456</code>
               </p>
             </div>
           )}
 
-          <p className="mt-5 text-center text-xs text-[#6B635B]">
+          <p className="mt-6 text-center text-xs leading-relaxed text-[#57534E]">
             Quên mật khẩu? Nhắn giáo viên đặt lại hoặc{" "}
-            <Link href="/#tu-van" className="font-semibold text-[#9B3B2E] hover:underline">
+            <Link href="/#tu-van" className="font-semibold text-[#8F2D22] hover:underline">
               đăng ký tư vấn lớp học
             </Link>
             .

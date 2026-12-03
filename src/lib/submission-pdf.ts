@@ -8,11 +8,50 @@ export interface EssayAnswerPayload {
   text?: string;
   fileUrl?: string;
   imageDataUrl?: string;
+  imageDataUrls?: string[];
   pdfDataUrl?: string;
   fileName?: string;
 }
 
 export type AnyAnswerPayload = "A" | "B" | "C" | "D" | EssayAnswerPayload;
+
+export function getEssayImageList(essay?: EssayAnswerPayload | null): string[] {
+  if (!essay) return [];
+  const list: string[] = [];
+  if (Array.isArray(essay.imageDataUrls)) {
+    for (const img of essay.imageDataUrls) {
+      if (typeof img === "string" && img.startsWith("data:image/")) {
+        list.push(img);
+      }
+    }
+  }
+  if (
+    essay.imageDataUrl &&
+    essay.imageDataUrl.startsWith("data:image/") &&
+    !list.includes(essay.imageDataUrl)
+  ) {
+    list.push(essay.imageDataUrl);
+  }
+  return list;
+}
+
+export function stripHeavyMediaFromAnswers<T extends Record<string, AnyAnswerPayload>>(
+  answers: T
+): Record<string, AnyAnswerPayload> {
+  const cleaned: Record<string, AnyAnswerPayload> = {};
+  for (const [k, v] of Object.entries(answers)) {
+    if (typeof v === "string") {
+      cleaned[k] = v;
+    } else if (v && typeof v === "object") {
+      cleaned[k] = {
+        text: v.text,
+        fileUrl: v.fileUrl,
+        fileName: v.fileName,
+      };
+    }
+  }
+  return cleaned;
+}
 
 export interface BuildSubmissionPdfInput {
   quizTitle: string;
@@ -283,9 +322,10 @@ export async function buildConsolidatedSubmissionPdf(
           });
         }
 
-        // Nhúng ảnh chụp bài viết tay vào thẳng file PDF tổng hợp
-        if (essay.imageDataUrl) {
-          const parsed = parseDataUrl(essay.imageDataUrl);
+        // Nhúng toàn bộ ảnh chụp bài viết tay (hỗ trợ nhiều trang ảnh) vào thẳng file PDF tổng hợp
+        const imageList = getEssayImageList(essay);
+        for (let imgIdx = 0; imgIdx < imageList.length; imgIdx++) {
+          const parsed = parseDataUrl(imageList[imgIdx]);
           if (parsed) {
             try {
               const embedded = parsed.mime.includes("png")
@@ -302,7 +342,17 @@ export async function buildConsolidatedSubmissionPdf(
               const drawW = embedded.width * scale;
               const drawH = embedded.height * scale;
 
-              ensureSpace(drawH + 20);
+              if (imageList.length > 1) {
+                ensureSpace(drawH + 36);
+                drawLines(`Ảnh bài viết tay — Trang ${imgIdx + 1}/${imageList.length}:`, {
+                  size: 9,
+                  indent: 12,
+                  color: rgb(0.35, 0.32, 0.29),
+                });
+              } else {
+                ensureSpace(drawH + 20);
+              }
+
               page.drawImage(embedded, {
                 x: MARGIN + 8,
                 y: cursorY - drawH,
@@ -311,7 +361,7 @@ export async function buildConsolidatedSubmissionPdf(
               });
               cursorY -= drawH + 12;
             } catch {
-              drawLines("[Không thể nhúng ảnh đính kèm]", {
+              drawLines(`[Không thể nhúng ảnh đính kèm #${imgIdx + 1}]`, {
                 size: 9.5,
                 indent: 12,
                 color: rgb(0.7, 0.2, 0.2),
@@ -352,7 +402,12 @@ export async function buildConsolidatedSubmissionPdf(
           }
         }
 
-        if (!essay.text?.trim() && !essay.fileUrl?.trim() && !essay.imageDataUrl && !essay.pdfDataUrl) {
+        if (
+          !essay.text?.trim() &&
+          !essay.fileUrl?.trim() &&
+          imageList.length === 0 &&
+          !essay.pdfDataUrl
+        ) {
           drawLines("(Học sinh chưa trả lời câu này)", {
             size: 10,
             indent: 12,
@@ -424,4 +479,60 @@ export async function uploadConsolidatedPdfToDrive(options: {
     return null;
   }
   return null;
+}
+
+/**
+ * Helper dùng chung cho cả API submit & auto-finalize quá giờ:
+ * đóng gói bài làm thành 1 PDF và đẩy lên thư mục Khối / Lớp / Đề trên Google Drive.
+ */
+export async function generateAndUploadSubmissionPdf(options: {
+  quizTitle: string;
+  quizTargetGrade: string;
+  studentName: string;
+  studentUsername: string;
+  classGroup: { gradeLevel: string; classCode: string; name: string } | null;
+  submittedAt: Date;
+  questions: BuildSubmissionPdfInput["questions"];
+  answers: Record<string, AnyAnswerPayload>;
+}): Promise<string> {
+  if (
+    !process.env.DRIVE_UPLOAD_WEBHOOK_URL?.trim() ||
+    !process.env.DRIVE_UPLOAD_SECRET?.trim()
+  ) {
+    return "";
+  }
+
+  try {
+    const gradeVal = options.classGroup?.gradeLevel || options.quizTargetGrade || "";
+    const gradeFolder = gradeVal ? `Khối ${gradeVal}` : "Chưa phân khối";
+    const classFolder =
+      options.classGroup?.classCode ||
+      options.classGroup?.name ||
+      "Chưa phân lớp";
+
+    const pdfBytes = await buildConsolidatedSubmissionPdf({
+      quizTitle: options.quizTitle,
+      studentName: options.studentName,
+      studentUsername: options.studentUsername,
+      gradeLabel: gradeFolder,
+      classLabel: classFolder,
+      submittedAt: options.submittedAt,
+      questions: options.questions,
+      answers: options.answers,
+    });
+
+    const uploaded = await uploadConsolidatedPdfToDrive({
+      pdfBytes,
+      gradeFolder,
+      classFolder,
+      examTitle: options.quizTitle,
+      studentName: options.studentName,
+      studentUsername: options.studentUsername,
+    });
+
+    return uploaded?.viewUrl ?? "";
+  } catch (pdfErr) {
+    console.error("Không thể tổng hợp/đẩy file PDF lên Drive:", pdfErr);
+    return "";
+  }
 }

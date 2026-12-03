@@ -7,6 +7,7 @@ import {
   toggleStudentActive,
   updateStudentClassGroup,
 } from "@/app/quan-tri/actions";
+import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
 import { GRADE_LEVELS } from "@/lib/utils";
 import { KeyRound, Lock, Plus, Trash2, Unlock, UserPlus } from "lucide-react";
 
@@ -171,13 +172,13 @@ export default async function AdminStudentsPage() {
                 </div>
                 <form action={deleteClassGroup}>
                   <input type="hidden" name="id" value={cg.id} />
-                  <button
-                    type="submit"
+                  <ConfirmSubmitButton
+                    confirmMessage={`Xác nhận xóa lớp "${cg.name}"?\n\n(${cg._count.users} học sinh trong lớp sẽ chuyển về trạng thái "Chưa phân lớp", tài khoản và bài làm không bị xóa.)`}
                     title="Xóa lớp"
-                    className="rounded-lg p-1.5 text-[#8C837A] hover:bg-red-50 hover:text-red-600"
+                    className="cursor-pointer rounded-lg p-1.5 text-[#8C837A] hover:bg-red-50 hover:text-red-600"
                   >
                     <Trash2 className="h-4 w-4" />
-                  </button>
+                  </ConfirmSubmitButton>
                 </form>
               </li>
             ))}

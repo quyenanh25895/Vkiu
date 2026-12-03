@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getActiveApiUser } from "@/lib/auth-guard";
+import { canUserAccessQuiz, computeQuizScore } from "@/lib/quiz-access";
+import {
+  generateAndUploadSubmissionPdf,
+  stripHeavyMediaFromAnswers,
+  type AnyAnswerPayload,
+} from "@/lib/submission-pdf";
 
 const GRACE_PERIOD_MS = 15 * 1000;
 
@@ -17,11 +23,24 @@ export async function POST(
 
   const quiz = await prisma.quiz.findUnique({
     where: { id: quizId },
-    include: { questions: true },
+    include: {
+      course: {
+        select: { isPublic: true, targetGrade: true, classGroupId: true },
+      },
+      questions: { orderBy: { order: "asc" } },
+    },
   });
 
   if (!quiz) {
     return NextResponse.json({ error: "Không tìm thấy đề luyện tập" }, { status: 404 });
+  }
+
+  // Kiểm tra phân quyền Khối/Mã lớp trước khi cho bắt đầu làm bài
+  if (!canUserAccessQuiz(user, quiz)) {
+    return NextResponse.json(
+      { error: "Đề luyện tập này không thuộc lớp học của bạn" },
+      { status: 403 }
+    );
   }
 
   const now = new Date();
@@ -54,7 +73,7 @@ export async function POST(
             1000
         )
       );
-      let answers: Record<string, "A" | "B" | "C" | "D"> = {};
+      let answers: Record<string, AnyAnswerPayload> = {};
       try {
         answers = JSON.parse(activeAttempt.answersJson);
       } catch {
@@ -69,32 +88,71 @@ export async function POST(
       });
     }
 
-    // Lượt cũ đã quá hạn → tự động chốt điểm trên đáp án đã lưu
-    let savedAnswers: Record<string, string> = {};
+    // Lượt cũ đã quá hạn → chốt nguyên tử status = SUBMITTED trước để tránh race condition
+    let savedAnswers: Record<string, AnyAnswerPayload> = {};
     try {
       savedAnswers = JSON.parse(activeAttempt.answersJson);
     } catch {
       savedAnswers = {};
     }
-    const totalQuestions = quiz.questions.length;
-    let correctCount = 0;
-    for (const q of quiz.questions) {
-      if (savedAnswers[q.id] === q.correctOption) correctCount += 1;
-    }
-    const score =
-      totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) / 10 : 0;
 
-    await prisma.quizAttempt.update({
-      where: { id: activeAttempt.id },
+    const totalQuestions = quiz.questions.length;
+    const hasEssay = quiz.questions.some((q) => q.questionType === "ESSAY");
+    let correctCount = 0;
+    let mcqEarned = 0;
+    let totalMax = 0;
+
+    for (const q of quiz.questions) {
+      totalMax += q.maxScore;
+      if (q.questionType === "MCQ" && savedAnswers[q.id] === q.correctOption) {
+        correctCount += 1;
+        mcqEarned += q.maxScore;
+      }
+    }
+
+    const gradingStatus = hasEssay ? "PENDING_REVIEW" : "AUTO_GRADED";
+    const { score } = computeQuizScore({
+      earned: mcqEarned,
+      totalMax,
+      hasEssay,
+    });
+    const finalSubmittedAt = new Date(deadlineMs);
+
+    const claimed = await prisma.quizAttempt.updateMany({
+      where: { id: activeAttempt.id, status: "IN_PROGRESS" },
       data: {
         status: "SUBMITTED",
-        submittedAt: new Date(deadlineMs),
+        gradingStatus,
+        submittedAt: finalSubmittedAt,
         score,
         correctCount,
         totalQuestions,
         durationSeconds: quiz.durationMinutes * 60,
       },
     });
+
+    if (claimed.count === 1) {
+      const submissionPdfUrl = await generateAndUploadSubmissionPdf({
+        quizTitle: quiz.title,
+        quizTargetGrade: quiz.targetGrade,
+        studentName: user.fullName,
+        studentUsername: user.username,
+        classGroup: user.classGroup,
+        submittedAt: finalSubmittedAt,
+        questions: quiz.questions,
+        answers: savedAnswers,
+      });
+
+      if (submissionPdfUrl) {
+        await prisma.quizAttempt.update({
+          where: { id: activeAttempt.id },
+          data: {
+            submissionPdfUrl,
+            answersJson: JSON.stringify(stripHeavyMediaFromAnswers(savedAnswers)),
+          },
+        });
+      }
+    }
   }
 
   const submittedCount = await prisma.quizAttempt.count({

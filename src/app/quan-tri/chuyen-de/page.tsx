@@ -15,6 +15,7 @@ import {
 import { DriveFolderImporter } from "@/components/DriveFolderImporter";
 import { AiExamImporter } from "@/components/AiExamImporter";
 import { ClassTargetSelector } from "@/components/ClassTargetSelector";
+import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
 import { formatTargetClassLabel, MATERIAL_CATEGORY_LABELS } from "@/lib/utils";
 import {
   BookOpen,
@@ -339,12 +340,12 @@ export default async function AdminCoursesPage() {
               </div>
               <form action={deleteCourse}>
                 <input type="hidden" name="id" value={course.id} />
-                <button
-                  type="submit"
-                  className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                <ConfirmSubmitButton
+                  confirmMessage={`Xác nhận XÓA chuyên đề "${course.title}"?\n\nToàn bộ ${course.lessons.length} bài giảng và ghi chú học sinh trong chuyên đề này sẽ bị xóa vĩnh viễn!`}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
                 >
                   <Trash2 className="h-3.5 w-3.5" /> Xóa chuyên đề
-                </button>
+                </ConfirmSubmitButton>
               </form>
             </div>
 
@@ -371,13 +372,13 @@ export default async function AdminCoursesPage() {
                       </div>
                       <form action={deleteLesson}>
                         <input type="hidden" name="id" value={lesson.id} />
-                        <button
-                          type="submit"
+                        <ConfirmSubmitButton
+                          confirmMessage={`Xác nhận xóa bài giảng "${lesson.title}"?`}
                           title="Xóa bài giảng"
-                          className="rounded p-1 text-[#8C837A] hover:bg-red-50 hover:text-red-600"
+                          className="cursor-pointer rounded p-1 text-[#8C837A] hover:bg-red-50 hover:text-red-600"
                         >
                           <Trash2 className="h-4 w-4" />
-                        </button>
+                        </ConfirmSubmitButton>
                       </form>
                     </div>
                     {lesson.materials.length > 0 && (
@@ -398,13 +399,13 @@ export default async function AdminCoursesPage() {
                             </a>
                             <form action={deleteMaterial}>
                               <input type="hidden" name="id" value={mat.id} />
-                              <button
-                                type="submit"
+                              <ConfirmSubmitButton
+                                confirmMessage={`Gỡ tài liệu "${mat.title}" khỏi hệ thống? (File gốc trên Google Drive vẫn được giữ nguyên.)`}
                                 title="Xóa tài liệu"
-                                className="text-[#9A9188] hover:text-red-600"
+                                className="cursor-pointer text-[#9A9188] hover:text-red-600"
                               >
                                 ×
-                              </button>
+                              </ConfirmSubmitButton>
                             </form>
                           </div>
                         ))}
@@ -565,12 +566,13 @@ export default async function AdminCoursesPage() {
                   </form>
                   <form action={deleteMaterial}>
                     <input type="hidden" name="id" value={mat.id} />
-                    <button
-                      type="submit"
-                      className="rounded-lg p-1.5 text-[#8C837A] hover:bg-red-50 hover:text-red-600"
+                    <ConfirmSubmitButton
+                      confirmMessage={`Xóa liên kết tài liệu "${mat.title}"? (File gốc trên Google Drive vẫn được giữ nguyên.)`}
+                      title="Xóa tài liệu"
+                      className="cursor-pointer rounded-lg p-1.5 text-[#8C837A] hover:bg-red-50 hover:text-red-600"
                     >
                       <Trash2 className="h-4 w-4" />
-                    </button>
+                    </ConfirmSubmitButton>
                   </form>
                 </div>
               </div>

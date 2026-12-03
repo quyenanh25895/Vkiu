@@ -6,43 +6,49 @@ export async function Footer() {
   const settings = await getSiteSettings();
 
   return (
-    <footer className="mt-auto border-t border-[#E8E1D5] bg-[#1F2421] text-[#E6DFD5]">
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-3">
+    <footer className="mt-auto border-t-2 border-[#B8925A]/50 bg-[#1A1714] text-[#E6DFD5]">
+      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-3">
         <div>
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#9B3B2E] text-white">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#8F2D22] text-white ring-1 ring-[#B8925A]/50">
               <BookOpen className="h-5 w-5" />
             </span>
-            <span className="font-literary text-lg font-bold text-white">
-              {settings.brandName} — {settings.teacherName}
-            </span>
+            <div>
+              <span className="font-display block text-xl font-bold text-[#FFFDF9]">
+                {settings.brandName}
+              </span>
+              <span className="block text-xs text-[#C6BBA9]">{settings.teacherName}</span>
+            </div>
           </div>
-          <p className="mt-3 text-sm leading-relaxed text-[#B9B0A4]">
-            Nền tảng học tập trực tuyến dành riêng cho học sinh lớp học thêm Ngữ văn.
-            Kết hợp giảng dạy trực tiếp, video bài giảng, giáo án chọn lọc và bài tập Đọc hiểu – Tự luận – Trắc nghiệm.
+          <p className="mt-4 text-sm leading-relaxed text-[#C2B7A7]">
+            Không gian học tập trực tuyến dành riêng cho học sinh lớp Ngữ văn.
+            Gìn giữ chiều sâu cảm thụ văn chương kết hợp giáo án chọn lọc và luyện đề hiện đại.
           </p>
         </div>
 
         <div>
-          <h3 className="font-literary text-base font-semibold text-white">Điều hướng nhanh</h3>
-          <ul className="mt-3 space-y-2 text-sm text-[#B9B0A4]">
+          <h3 className="font-display text-lg font-bold tracking-wide text-[#FFFDF9]">
+            Mục lục trang
+          </h3>
+          <div className="mt-1.5 h-px w-10 bg-[#B8925A]/70" />
+          <ul className="mt-4 space-y-2.5 text-sm text-[#C2B7A7]">
             <li>
-              <Link href="/" className="hover:text-white transition-colors">
+              <Link href="/" className="hover:text-[#FFFDF9] transition-colors">
                 Trang chủ & Giới thiệu
               </Link>
             </li>
             <li>
-              <Link href="/tai-lieu-mien-phi" className="hover:text-white transition-colors">
+              <Link href="/#tai-lieu-mien-phi" className="hover:text-[#FFFDF9] transition-colors">
                 Kho tài liệu & Đề thi thử miễn phí
               </Link>
             </li>
             <li>
-              <Link href="/lop-hoc" className="hover:text-white transition-colors">
-                Khu vực học tập nội bộ
+              <Link href="/lop-hoc" className="hover:text-[#FFFDF9] transition-colors">
+                Bàn học trực tuyến nội bộ
               </Link>
             </li>
             <li>
-              <Link href="/dang-nhap" className="hover:text-white transition-colors">
+              <Link href="/dang-nhap" className="hover:text-[#FFFDF9] transition-colors">
                 Đăng nhập tài khoản học sinh
               </Link>
             </li>
@@ -50,25 +56,31 @@ export async function Footer() {
         </div>
 
         <div>
-          <h3 className="font-literary text-base font-semibold text-white">Liên hệ đăng ký học</h3>
-          <ul className="mt-3 space-y-2.5 text-sm text-[#B9B0A4]">
-            <li className="flex items-center gap-2">
-              <Phone className="h-4 w-4 text-[#D97A6C]" />
+          <h3 className="font-display text-lg font-bold tracking-wide text-[#FFFDF9]">
+            Liên hệ đăng ký học
+          </h3>
+          <div className="mt-1.5 h-px w-10 bg-[#B8925A]/70" />
+          <ul className="mt-4 space-y-3 text-sm text-[#C2B7A7]">
+            <li className="flex items-center gap-2.5">
+              <Phone className="h-4 w-4 shrink-0 text-[#D4A96A]" />
               <span>{settings.teacherPhone} (Zalo / Điện thoại)</span>
             </li>
-            <li className="flex items-center gap-2">
-              <Mail className="h-4 w-4 text-[#D97A6C]" />
+            <li className="flex items-center gap-2.5">
+              <Mail className="h-4 w-4 shrink-0 text-[#D4A96A]" />
               <span>{settings.teacherEmail}</span>
             </li>
-            <li className="flex items-center gap-2">
-              <MapPin className="h-4 w-4 text-[#D97A6C]" />
+            <li className="flex items-center gap-2.5">
+              <MapPin className="h-4 w-4 shrink-0 text-[#D4A96A]" />
               <span>{settings.teacherLocation}</span>
             </li>
           </ul>
         </div>
       </div>
-      <div className="border-t border-white/10 py-4 text-center text-xs text-[#9C9489]">
-        © {new Date().getFullYear()} {settings.brandName} — {settings.teacherName}. Hệ thống học tập trực tuyến cá nhân.
+
+      <div className="border-t border-white/10 py-5 text-center text-xs text-[#A59A8B]">
+        <span className="text-[#B8925A]">✦</span> © {new Date().getFullYear()}{" "}
+        {settings.brandName} — {settings.teacherName}. Bảo lưu mọi quyền.{" "}
+        <span className="text-[#B8925A]">✦</span>
       </div>
     </footer>
   );

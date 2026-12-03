@@ -271,7 +271,12 @@ export function EditableQuestionCard({
             <button
               type="submit"
               title="Xóa câu hỏi"
-              className="rounded-lg p-1.5 text-[#8C837A] hover:bg-red-50 hover:text-red-600"
+              onClick={(e) => {
+                if (!window.confirm(`Xác nhận xóa Câu ${displayNumber} khỏi đề này?`)) {
+                  e.preventDefault();
+                }
+              }}
+              className="cursor-pointer rounded-lg p-1.5 text-[#8C837A] hover:bg-red-50 hover:text-red-600"
             >
               <Trash2 className="h-4 w-4" />
             </button>

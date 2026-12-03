@@ -46,7 +46,7 @@ export function LoginForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label htmlFor="login-id" className="block text-sm font-medium text-[#2C2824]">
+        <label htmlFor="login-id" className="block text-sm font-medium text-[#1C1917]">
           Tên đăng nhập hoặc Email
         </label>
         <input
@@ -57,12 +57,12 @@ export function LoginForm() {
           value={identifier}
           onChange={(e) => setIdentifier(e.target.value)}
           placeholder="Ví dụ: hocsinh1 hoặc giaovien"
-          className="mt-1.5 w-full rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2.5 text-sm text-[#1F2421] focus:border-[#9B3B2E] focus:outline-none focus:ring-2 focus:ring-[#9B3B2E]/20"
+          className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D3C5AE] bg-[#FFFDF9] px-3.5 py-2.5 text-sm text-[#1C1917] placeholder:text-[#8C837A] transition-colors focus:border-[#8F2D22] focus:outline-none focus:ring-2 focus:ring-[#8F2D22]/20"
         />
       </div>
 
       <div>
-        <label htmlFor="login-password" className="block text-sm font-medium text-[#2C2824]">
+        <label htmlFor="login-password" className="block text-sm font-medium text-[#1C1917]">
           Mật khẩu
         </label>
         <input
@@ -73,7 +73,7 @@ export function LoginForm() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="Nhập mật khẩu do giáo viên cấp"
-          className="mt-1.5 w-full rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2.5 text-sm text-[#1F2421] focus:border-[#9B3B2E] focus:outline-none focus:ring-2 focus:ring-[#9B3B2E]/20"
+          className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D3C5AE] bg-[#FFFDF9] px-3.5 py-2.5 text-sm text-[#1C1917] placeholder:text-[#8C837A] transition-colors focus:border-[#8F2D22] focus:outline-none focus:ring-2 focus:ring-[#8F2D22]/20"
         />
       </div>
 
@@ -82,7 +82,7 @@ export function LoginForm() {
           role="alert"
           className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
@@ -90,9 +90,9 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={loading}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#9B3B2E] px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#7F2E23] disabled:opacity-60 transition-colors"
+        className="inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#8F2D22] px-5 py-3 text-sm font-semibold text-[#FFFDF9] shadow-sm transition-colors hover:bg-[#732219] disabled:cursor-not-allowed disabled:opacity-60"
       >
-        <LogIn className="h-4 w-4" />
+        <LogIn className="h-4 w-4" aria-hidden="true" />
         {loading ? "Đang đăng nhập..." : "Đăng nhập vào lớp học"}
       </button>
     </form>

@@ -4,9 +4,17 @@ import { prisma } from "@/lib/prisma";
 import { gradeEssayAttempt } from "@/app/quan-tri/actions";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import { extractDriveFileId, getDrivePreviewUrl } from "@/lib/gdrive";
-import { formatDateTimeVN, formatDuration, groupQuestionsBySection } from "@/lib/utils";
+import { getEssayImageList } from "@/lib/submission-pdf";
+import {
+  formatDateTimeVN,
+  formatDuration,
+  formatScore,
+  getQuizScaleMax,
+  groupQuestionsBySection,
+} from "@/lib/utils";
 import {
   ArrowLeft,
+  ArrowRight,
   BookOpenText,
   CheckCircle2,
   ExternalLink,
@@ -20,6 +28,7 @@ interface EssayAnswerData {
   text?: string;
   fileUrl?: string;
   imageDataUrl?: string;
+  imageDataUrls?: string[];
   fileName?: string;
 }
 
@@ -40,7 +49,31 @@ export default async function TeacherGradeAttemptPage({
     },
   });
 
-  if (!attempt) notFound();
+  if (!attempt || attempt.status !== "SUBMITTED") notFound();
+
+  // Tìm bài tự luận tiếp theo đang chờ chấm (ưu tiên cùng đề trước)
+  const nextPendingAttempt =
+    (await prisma.quizAttempt.findFirst({
+      where: {
+        id: { not: attempt.id },
+        quizId: attempt.quizId,
+        status: "SUBMITTED",
+        gradingStatus: "PENDING_REVIEW",
+      },
+      orderBy: { submittedAt: "asc" },
+      select: { id: true, user: { select: { fullName: true } } },
+    })) ??
+    (await prisma.quizAttempt.findFirst({
+      where: {
+        id: { not: attempt.id },
+        status: "SUBMITTED",
+        gradingStatus: "PENDING_REVIEW",
+      },
+      orderBy: { submittedAt: "asc" },
+      select: { id: true, user: { select: { fullName: true } } },
+    }));
+
+  const scaleMax = getQuizScaleMax(attempt.quiz.questions);
 
   let answers: Record<string, string | EssayAnswerData> = {};
   let essayScores: Record<string, { score: number; comment?: string }> = {};
@@ -76,8 +109,10 @@ export default async function TeacherGradeAttemptPage({
           </div>
           <div className="rounded-2xl border border-[#E4DBCE] bg-white px-4 py-2.5 text-right">
             <p className="text-[11px] uppercase text-[#6B635B]">Điểm hiện tại</p>
-            <p className="font-literary text-2xl font-bold text-[#9B3B2E]">
-              {attempt.score.toFixed(1)} / 10
+            <p className="font-display text-2xl font-bold text-[#8F2D22]">
+              {attempt.gradingStatus === "PENDING_REVIEW"
+                ? "Chờ chấm"
+                : `${formatScore(attempt.score)} / ${scaleMax}`}
             </p>
           </div>
         </div>
@@ -233,17 +268,34 @@ export default async function TeacherGradeAttemptPage({
                           );
                         })()}
 
-                        {essayAns.imageDataUrl && (
-                          <div className="mt-3">
-                            <p className="text-xs font-medium text-[#6B635B]">Ảnh bài viết tay:</p>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={essayAns.imageDataUrl}
-                              alt={`Bài viết tay câu ${globalIndex + 1}`}
-                              className="mt-1.5 max-h-[500px] rounded-xl border border-[#D8CEC0] object-contain"
-                            />
-                          </div>
-                        )}
+                        {(() => {
+                          const imgs = getEssayImageList(essayAns);
+                          if (imgs.length === 0) return null;
+                          return (
+                            <div className="mt-3 space-y-2">
+                              <p className="text-xs font-medium text-[#6B635B]">
+                                Ảnh bài viết tay ({imgs.length} trang):
+                              </p>
+                              <div className="grid gap-3 sm:grid-cols-2">
+                                {imgs.map((src, imgIdx) => (
+                                  <div key={imgIdx} className="space-y-1">
+                                    {imgs.length > 1 && (
+                                      <p className="text-[11px] font-semibold text-[#6B635B]">
+                                        Trang {imgIdx + 1}
+                                      </p>
+                                    )}
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                      src={src}
+                                      alt={`Bài viết tay câu ${globalIndex + 1} trang ${imgIdx + 1}`}
+                                      className="max-h-[500px] rounded-xl border border-[#D8CEC0] object-contain"
+                                    />
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       {q.explanationMarkdown && (
@@ -255,7 +307,7 @@ export default async function TeacherGradeAttemptPage({
 
                       <div className="grid gap-3 rounded-xl border border-[#E4DBCE] bg-[#FFFDF9] p-3.5 sm:grid-cols-4">
                         <div>
-                          <label className="block text-xs font-bold text-[#9B3B2E]">
+                          <label className="block text-xs font-bold text-[#8F2D22]">
                             Chấm điểm (0 – {q.maxScore})
                           </label>
                           <input
@@ -272,11 +324,12 @@ export default async function TeacherGradeAttemptPage({
                           <label className="block text-xs font-semibold text-[#4A433C]">
                             Nhận xét riêng câu này (tùy chọn)
                           </label>
-                          <input
+                          <textarea
                             name={`comment_${q.id}`}
+                            rows={2}
                             defaultValue={graded?.comment ?? ""}
-                            placeholder="Ví dụ: Diễn đạt tốt, cần bổ sung thêm dẫn chứng..."
-                            className="mt-1 w-full rounded-lg border border-[#D8CEC0] bg-white px-3 py-2 text-sm"
+                            placeholder="Ví dụ: Diễn đạt giàu cảm xúc, cần bổ sung thêm dẫn chứng..."
+                            className="mt-1 w-full rounded-lg border border-[#D8CEC0] bg-white px-3 py-2 text-sm leading-relaxed"
                           />
                         </div>
                       </div>
@@ -299,13 +352,26 @@ export default async function TeacherGradeAttemptPage({
             placeholder="Khen ngợi điểm mạnh và nhắc nhở kỹ năng cần cải thiện cho học sinh..."
             className="mt-2 w-full rounded-xl border border-[#D8CEC0] bg-[#FAF7F2] p-3 text-sm focus:border-[#9B3B2E] focus:bg-white focus:outline-none"
           />
-          <button
-            type="submit"
-            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#9B3B2E] px-6 py-3 text-sm font-semibold text-white hover:bg-[#7F2E23]"
-          >
-            <Save className="h-4 w-4" />
-            Lưu điểm & Gửi nhận xét cho học sinh
-          </button>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#8F2D22] px-6 py-3 text-sm font-semibold text-white hover:bg-[#732219]"
+            >
+              <Save className="h-4 w-4" />
+              Lưu điểm & Gửi nhận xét cho học sinh
+            </button>
+            {nextPendingAttempt && (
+              <button
+                type="submit"
+                name="goNext"
+                value="1"
+                className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#244F44] px-5 py-3 text-sm font-semibold text-white hover:bg-[#1B3D34]"
+              >
+                <span>Lưu & Chấm tiếp ({nextPendingAttempt.user.fullName})</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            )}
+          </div>
         </section>
       </form>
     </div>

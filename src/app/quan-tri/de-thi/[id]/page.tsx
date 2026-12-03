@@ -12,6 +12,7 @@ import { QuestionForm } from "@/components/QuestionForm";
 import { EditableSectionHeader } from "@/components/EditableSectionHeader";
 import { EditableQuestionCard } from "@/components/EditableQuestionCard";
 import { ClassTargetSelector } from "@/components/ClassTargetSelector";
+import { ANSWER_REVEAL_LABELS, getQuizRevealMode } from "@/lib/quiz-access";
 import { groupQuestionsBySection } from "@/lib/utils";
 import { ArrowLeft, BookOpenText, Save, Settings2, Upload } from "lucide-react";
 
@@ -32,7 +33,7 @@ export default async function AdminQuizDetailPage({
 }) {
   const { id } = await params;
 
-  const [quiz, courses, classGroups] = await Promise.all([
+  const [quiz, courses, classGroups, revealMode] = await Promise.all([
     prisma.quiz.findUnique({
       where: { id },
       include: {
@@ -47,6 +48,7 @@ export default async function AdminQuizDetailPage({
     prisma.classGroup.findMany({
       orderBy: [{ gradeLevel: "desc" }, { classCode: "asc" }],
     }),
+    getQuizRevealMode(id),
   ]);
 
   if (!quiz) notFound();
@@ -169,6 +171,22 @@ export default async function AdminQuizDetailPage({
                 defaultValue={toDateTimeLocal(quiz.closeAt)}
                 className="mt-0.5 w-full rounded-xl border border-[#D8CEC0] px-3 py-1.5 text-sm"
               />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-[11px] font-medium text-[#6B635B]">
+                Chế độ công bố đáp án & Hướng dẫn chấm (barem)
+              </label>
+              <select
+                name="answerRevealMode"
+                defaultValue={revealMode}
+                className="mt-0.5 w-full rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm"
+              >
+                {Object.entries(ANSWER_REVEAL_LABELS).map(([val, label]) => (
+                  <option key={val} value={val}>
+                    {label}
+                  </option>
+                ))}
+              </select>
             </div>
             <div className="sm:col-span-2">
               <button

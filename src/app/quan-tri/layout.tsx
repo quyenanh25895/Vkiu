@@ -33,30 +33,33 @@ export default async function AdminLayout({
       <Navbar />
       <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row">
         <aside className="w-full shrink-0 lg:w-64">
-          <div className="rounded-2xl border border-[#E8E1D5] bg-white p-4 shadow-xs lg:sticky lg:top-20">
-            <div className="border-b border-[#EFE8DD] pb-3">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#9B3B2E]">
-                Khu vực Giáo viên
-              </p>
-              <p className="font-literary mt-1 text-base font-bold text-[#1F2421]">
-                {teacher.fullName}
-              </p>
+          <div className="editorial-card overflow-hidden rounded-2xl lg:sticky lg:top-20">
+            <div className="h-1 bg-gradient-to-r from-[#8F2D22] via-[#B8925A] to-[#244F44]" />
+            <div className="p-4">
+              <div className="border-b border-[#E5DCCB] pb-3.5">
+                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#8F2D22]">
+                  Bàn làm việc Giáo viên
+                </p>
+                <p className="font-display mt-1 text-xl font-bold leading-snug text-[#1C1917]">
+                  {teacher.fullName}
+                </p>
+              </div>
+              <nav aria-label="Menu quản trị" className="mt-3 flex flex-wrap gap-1.5 lg:flex-col">
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className="inline-flex min-h-[44px] items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#3A332C] transition-colors hover:bg-[#F7F1E5] hover:text-[#8F2D22]"
+                    >
+                      <Icon className="h-4 w-4 shrink-0 text-[#8F2D22]/80" aria-hidden="true" />
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
             </div>
-            <nav aria-label="Menu quản trị" className="mt-3 flex flex-wrap gap-1.5 lg:flex-col">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className="inline-flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-[#3A332C] hover:bg-[#F3ECE1] hover:text-[#9B3B2E] transition-colors"
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span>{item.label}</span>
-                  </Link>
-                );
-              })}
-            </nav>
           </div>
         </aside>
 

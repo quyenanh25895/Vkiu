@@ -7,8 +7,9 @@ import { Footer } from "@/components/Footer";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import { StudentNoteBox } from "@/components/StudentNoteBox";
 import { MaterialCard } from "@/components/MaterialCard";
+import { canUserAccessCourse, canUserAccessQuiz } from "@/lib/quiz-access";
 import { getYouTubeEmbedUrl } from "@/lib/utils";
-import { ArrowLeft, FileDown, PlayCircle } from "lucide-react";
+import { ArrowLeft, ClipboardCheck, Clock, FileDown, PlayCircle } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,10 @@ export default async function LessonDetailPage({
       course: {
         include: {
           lessons: { orderBy: { order: "asc" } },
+          quizzes: {
+            include: { _count: { select: { questions: true } } },
+            orderBy: { createdAt: "desc" },
+          },
         },
       },
       materials: { orderBy: { createdAt: "asc" } },
@@ -34,18 +39,8 @@ export default async function LessonDetailPage({
 
   if (!lesson) notFound();
 
-  // Kiểm tra quyền theo Khối lớp & Mã lớp (skill gdrive-material-manager & rbac-route-guard)
-  const studentGrade = user.classGroup?.gradeLevel ?? "";
-  const canAccessCourse =
-    user.role === "TEACHER" ||
-    lesson.course.isPublic ||
-    (lesson.course.classGroupId === null && lesson.course.targetGrade === "") ||
-    (lesson.course.classGroupId === null &&
-      studentGrade !== "" &&
-      lesson.course.targetGrade === studentGrade) ||
-    lesson.course.classGroupId === user.classGroupId;
-
-  if (!canAccessCourse) {
+  // Kiểm tra quyền theo Khối lớp & Mã lớp nhất quán với /lop-hoc (tránh lỗi null === null)
+  if (!canUserAccessCourse(user, lesson.course)) {
     redirect("/lop-hoc?denied=1");
   }
 
@@ -59,6 +54,15 @@ export default async function LessonDetailPage({
   });
 
   const embedUrl = getYouTubeEmbedUrl(lesson.youtubeUrl);
+
+  const relatedQuizzes = lesson.course.quizzes.filter((q) =>
+    canUserAccessQuiz(user, {
+      isPublic: q.isPublic,
+      targetGrade: q.targetGrade,
+      classGroupId: q.classGroupId,
+      course: lesson.course,
+    })
+  );
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -115,6 +119,41 @@ export default async function LessonDetailPage({
             </div>
 
             <StudentNoteBox lessonId={lesson.id} initialContent={note?.content ?? ""} />
+
+            {relatedQuizzes.length > 0 && (
+              <section className="editorial-card rounded-2xl p-5 sm:p-6">
+                <h2 className="font-display flex items-center gap-2 text-lg font-bold text-[#1C1917]">
+                  <ClipboardCheck className="h-5 w-5 text-[#8F2D22]" aria-hidden="true" />
+                  Bài tập thực hành của chuyên đề này
+                </h2>
+                <p className="mt-1 text-xs text-[#57534E]">
+                  Hoàn thành bài giảng xong, hãy luyện ngay các đề dưới đây để củng cố kiến thức.
+                </p>
+                <div className="mt-3.5 grid gap-3 sm:grid-cols-2">
+                  {relatedQuizzes.map((qz) => (
+                    <Link
+                      key={qz.id}
+                      href={`/lop-hoc/bai-tap/${qz.id}`}
+                      className="flex flex-col justify-between rounded-xl border border-[#E5DCCB] bg-[#F7F1E5] p-3.5 transition-colors hover:border-[#B8925A] hover:bg-[#EFE6D5]"
+                    >
+                      <div>
+                        <p className="font-semibold text-sm text-[#1C1917]">{qz.title}</p>
+                        <p className="mt-1 flex items-center gap-2 text-xs text-[#57534E]">
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="h-3.5 w-3.5 text-[#8F2D22]" aria-hidden="true" />
+                            {qz.durationMinutes} phút
+                          </span>
+                          <span>• {qz._count.questions} câu hỏi</span>
+                        </p>
+                      </div>
+                      <span className="mt-3 inline-flex items-center text-xs font-semibold text-[#8F2D22]">
+                        Vào làm bài ngay →
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
 
           <aside className="space-y-6 lg:col-span-4">

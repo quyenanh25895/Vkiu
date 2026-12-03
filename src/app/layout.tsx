@@ -4,7 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Lớp Ngữ Văn Cô Minh Anh — Nền tảng Học tập & Luyện đề",
   description:
-    "Website học tập trực tuyến môn Ngữ văn: bài giảng chuyên sâu, kho giáo án Google Drive và hệ thống luyện tập trắc nghiệm & tự luận chấm điểm trực tuyến.",
+    "Website học tập trực tuyến môn Ngữ văn: bài giảng chuyên sâu, kho giáo án Google Drive và hệ thống luyện tập Đọc hiểu – Tự luận – Trắc nghiệm.",
 };
 
 export default function RootLayout({
@@ -18,11 +18,14 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:ital,wght@0,500;0,600;0,700;1,400&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Merriweather:ital,wght@0,400;0,700;1,400;1,700&display=swap"
           rel="stylesheet"
         />
       </head>
-      <body suppressHydrationWarning className="min-h-screen flex flex-col antialiased">
+      <body
+        suppressHydrationWarning
+        className="min-h-screen flex flex-col antialiased selection:bg-[#8F2D22]/15 selection:text-[#1C1917]"
+      >
         {children}
       </body>
     </html>

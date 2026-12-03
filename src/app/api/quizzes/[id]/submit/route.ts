@@ -3,18 +3,48 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getActiveApiUser } from "@/lib/auth-guard";
 import {
-  buildConsolidatedSubmissionPdf,
-  uploadConsolidatedPdfToDrive,
+  canUserAccessQuiz,
+  computeQuizScore,
+  evaluateAnswerReveal,
+  getQuizRevealMode,
+} from "@/lib/quiz-access";
+import {
+  generateAndUploadSubmissionPdf,
+  stripHeavyMediaFromAnswers,
   type AnyAnswerPayload,
 } from "@/lib/submission-pdf";
 
 const GRACE_PERIOD_MS = 15 * 1000;
+const MAX_PAYLOAD_CHARS = 4_200_000;
+
+const safeHttpUrlSchema = z
+  .string()
+  .max(1000)
+  .refine((val) => val === "" || /^https?:\/\//i.test(val.trim()), {
+    message: "Link đính kèm phải bắt đầu bằng http:// hoặc https://",
+  })
+  .optional();
+
+const imageDataUrlSchema = z
+  .string()
+  .max(1_200_000)
+  .refine((val) => val.startsWith("data:image/"), {
+    message: "Ảnh đính kèm không hợp lệ",
+  });
+
+const pdfDataUrlSchema = z
+  .string()
+  .max(3_600_000)
+  .refine((val) => val.startsWith("data:application/pdf;base64,"), {
+    message: "Tệp PDF đính kèm không hợp lệ",
+  });
 
 const essayAnswerSchema = z.object({
   text: z.string().max(30000).optional(),
-  fileUrl: z.string().max(1000).optional(),
-  imageDataUrl: z.string().max(1500000).optional(),
-  pdfDataUrl: z.string().max(6000000).optional(), // File PDF đính kèm (tối đa ~4MB gốc)
+  fileUrl: safeHttpUrlSchema,
+  imageDataUrl: imageDataUrlSchema.optional(),
+  imageDataUrls: z.array(imageDataUrlSchema).max(6).optional(),
+  pdfDataUrl: pdfDataUrlSchema.optional(), // File PDF đính kèm (tối đa ~2.5MB gốc)
   fileName: z.string().max(255).optional(),
 });
 
@@ -30,22 +60,6 @@ const submitSchema = z.object({
 
 type AnswerMap = Record<string, z.infer<typeof answerValueSchema>>;
 
-function stripHeavyMediaForDb(answers: AnswerMap): AnswerMap {
-  const cleaned: AnswerMap = {};
-  for (const [k, v] of Object.entries(answers)) {
-    if (typeof v === "string") {
-      cleaned[k] = v;
-    } else {
-      cleaned[k] = {
-        text: v.text,
-        fileUrl: v.fileUrl,
-        fileName: v.fileName,
-      };
-    }
-  }
-  return cleaned;
-}
-
 export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -58,7 +72,18 @@ export async function POST(
   const { id: quizId } = await params;
 
   try {
-    const body = await req.json();
+    const rawText = await req.text();
+    if (rawText.length > MAX_PAYLOAD_CHARS) {
+      return NextResponse.json(
+        {
+          error:
+            "Tổng dung lượng ảnh/PDF bài làm quá lớn (> 4 MB). Hãy giảm bớt số trang ảnh hoặc dán link Google Drive.",
+        },
+        { status: 413 }
+      );
+    }
+
+    const body = JSON.parse(rawText);
     const parsed = submitSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "Dữ liệu nộp bài không hợp lệ" }, { status: 400 });
@@ -73,7 +98,12 @@ export async function POST(
       include: {
         user: { include: { classGroup: true } },
         quiz: {
-          include: { questions: { orderBy: { order: "asc" } } },
+          include: {
+            course: {
+              select: { isPublic: true, targetGrade: true, classGroupId: true },
+            },
+            questions: { orderBy: { order: "asc" } },
+          },
         },
       },
     });
@@ -82,6 +112,96 @@ export async function POST(
       return NextResponse.json({ error: "Không tìm thấy phiên làm bài" }, { status: 404 });
     }
 
+    if (!canUserAccessQuiz(user, attempt.quiz)) {
+      return NextResponse.json(
+        { error: "Đề luyện tập này không thuộc lớp học của bạn" },
+        { status: 403 }
+      );
+    }
+
+    const now = new Date();
+    const mcqQuestions = attempt.quiz.questions.filter((q) => q.questionType === "MCQ");
+    const essayQuestions = attempt.quiz.questions.filter((q) => q.questionType === "ESSAY");
+    const hasMcq = mcqQuestions.length > 0;
+    const hasEssay = essayQuestions.length > 0;
+    const totalMax = attempt.quiz.questions.reduce((sum, q) => sum + q.maxScore, 0);
+    const revealMode = await getQuizRevealMode(attempt.quiz.id);
+
+    const buildSubmittedResponse = async (paramsObj: {
+      gradingStatus: string;
+      submissionPdfUrl: string;
+      score: number;
+      correctCount: number;
+      totalQuestions: number;
+      durationSeconds: number;
+      lateLocked: boolean;
+      answersToReturn: AnswerMap;
+    }) => {
+      const submittedCount = await prisma.quizAttempt.count({
+        where: { userId: user.id, quizId: attempt.quiz.id, status: "SUBMITTED" },
+      });
+      const { canReveal, reason } = evaluateAnswerReveal({
+        userRole: user.role,
+        mode: revealMode,
+        gradingStatus: paramsObj.gradingStatus,
+        hasEssay,
+        closeAt: attempt.quiz.closeAt,
+        submittedCount,
+        maxAttempts: attempt.quiz.maxAttempts,
+        now,
+      });
+      const { scaleMax } = computeQuizScore({ earned: 0, totalMax, hasEssay });
+
+      // Không trả link PDF cho học sinh nếu đề có MCQ và đang khóa đáp án (vì PDF in đáp án đúng MCQ)
+      const safeSubmissionPdfUrl =
+        canReveal || !hasMcq ? paramsObj.submissionPdfUrl : "";
+
+      const review = attempt.quiz.questions.map((q) => {
+        const ans = paramsObj.answersToReturn[q.id];
+        if (q.questionType === "MCQ") {
+          const selected = typeof ans === "string" ? ans : null;
+          return {
+            questionId: q.id,
+            questionType: q.questionType,
+            maxScore: q.maxScore,
+            selectedOption: selected,
+            essayAnswer: null,
+            correctOption: canReveal ? q.correctOption : "",
+            isCorrect: canReveal ? selected === q.correctOption : null,
+            explanationMarkdown: canReveal ? q.explanationMarkdown : "",
+          };
+        }
+
+        return {
+          questionId: q.id,
+          questionType: q.questionType,
+          maxScore: q.maxScore,
+          selectedOption: null,
+          essayAnswer: typeof ans === "object" && ans !== null ? ans : null,
+          correctOption: "",
+          isCorrect: null,
+          explanationMarkdown: canReveal ? q.explanationMarkdown : "",
+        };
+      });
+
+      return NextResponse.json({
+        attemptId: attempt.id,
+        gradingStatus: paramsObj.gradingStatus,
+        submissionPdfUrl: safeSubmissionPdfUrl,
+        score: paramsObj.score,
+        scaleMax,
+        correctCount: paramsObj.correctCount,
+        totalQuestions: paramsObj.totalQuestions,
+        mcqCount: mcqQuestions.length,
+        essayCount: essayQuestions.length,
+        durationSeconds: paramsObj.durationSeconds,
+        lateLocked: paramsObj.lateLocked,
+        answersRevealed: canReveal,
+        revealReason: reason,
+        review,
+      });
+    };
+
     if (attempt.status === "SUBMITTED") {
       let savedAnswers: AnswerMap = {};
       try {
@@ -89,34 +209,18 @@ export async function POST(
       } catch {
         savedAnswers = {};
       }
-      return NextResponse.json({
-        attemptId: attempt.id,
+      return buildSubmittedResponse({
         gradingStatus: attempt.gradingStatus,
         submissionPdfUrl: attempt.submissionPdfUrl,
         score: attempt.score,
         correctCount: attempt.correctCount,
         totalQuestions: attempt.totalQuestions,
-        mcqCount: attempt.quiz.questions.filter((q) => q.questionType === "MCQ").length,
-        essayCount: attempt.quiz.questions.filter((q) => q.questionType === "ESSAY").length,
         durationSeconds: attempt.durationSeconds,
         lateLocked: false,
-        review: attempt.quiz.questions.map((q) => {
-          const ans = savedAnswers[q.id];
-          return {
-            questionId: q.id,
-            questionType: q.questionType,
-            maxScore: q.maxScore,
-            selectedOption: typeof ans === "string" ? ans : null,
-            essayAnswer: typeof ans === "object" && ans !== null ? ans : null,
-            correctOption: q.correctOption,
-            isCorrect: q.questionType === "MCQ" ? ans === q.correctOption : null,
-            explanationMarkdown: q.explanationMarkdown,
-          };
-        }),
+        answersToReturn: savedAnswers,
       });
     }
 
-    const now = new Date();
     const deadlineMs =
       attempt.startedAt.getTime() +
       attempt.quiz.durationMinutes * 60 * 1000 +
@@ -133,109 +237,36 @@ export async function POST(
     }
 
     const totalQuestions = attempt.quiz.questions.length;
-    const mcqQuestions = attempt.quiz.questions.filter((q) => q.questionType === "MCQ");
-    const essayQuestions = attempt.quiz.questions.filter((q) => q.questionType === "ESSAY");
-
     let correctCount = 0;
     let mcqEarned = 0;
-    let totalMax = 0;
 
-    const review = attempt.quiz.questions.map((q) => {
-      totalMax += q.maxScore;
+    for (const q of attempt.quiz.questions) {
       const ans = finalAnswers[q.id];
-      if (q.questionType === "MCQ") {
-        const selected = typeof ans === "string" ? ans : null;
-        const isCorrect = selected === q.correctOption;
-        if (isCorrect) {
-          correctCount += 1;
-          mcqEarned += q.maxScore;
-        }
-        return {
-          questionId: q.id,
-          questionType: q.questionType,
-          maxScore: q.maxScore,
-          selectedOption: selected,
-          essayAnswer: null,
-          correctOption: q.correctOption,
-          isCorrect,
-          explanationMarkdown: q.explanationMarkdown,
-        };
+      if (q.questionType === "MCQ" && ans === q.correctOption) {
+        correctCount += 1;
+        mcqEarned += q.maxScore;
       }
+    }
 
-      return {
-        questionId: q.id,
-        questionType: q.questionType,
-        maxScore: q.maxScore,
-        selectedOption: null,
-        essayAnswer: typeof ans === "object" && ans !== null ? ans : null,
-        correctOption: "",
-        isCorrect: null,
-        explanationMarkdown: q.explanationMarkdown,
-      };
-    });
-
-    const hasEssay = essayQuestions.length > 0;
     const gradingStatus = hasEssay ? "PENDING_REVIEW" : "AUTO_GRADED";
-    const score =
-      totalMax > 0 ? Math.round(((mcqEarned / totalMax) * 10) * 10) / 10 : 0;
+    const { score } = computeQuizScore({
+      earned: mcqEarned,
+      totalMax,
+      hasEssay,
+    });
 
     const durationSeconds = Math.min(
       attempt.quiz.durationMinutes * 60,
       Math.max(0, Math.floor((now.getTime() - attempt.startedAt.getTime()) / 1000))
     );
 
-    // Tổng hợp toàn bộ đáp án + ảnh chụp + file PDF đính kèm thành 1 file PDF duy nhất và đẩy lên Google Drive
-    let submissionPdfUrl = "";
-    if (process.env.DRIVE_UPLOAD_WEBHOOK_URL?.trim() && process.env.DRIVE_UPLOAD_SECRET?.trim()) {
-      try {
-        const gradeVal =
-          attempt.user.classGroup?.gradeLevel || attempt.quiz.targetGrade || "";
-        const gradeFolder = gradeVal ? `Khối ${gradeVal}` : "Chưa phân khối";
-        const classFolder =
-          attempt.user.classGroup?.classCode ||
-          attempt.user.classGroup?.name ||
-          "Chưa phân lớp";
-
-        const pdfBytes = await buildConsolidatedSubmissionPdf({
-          quizTitle: attempt.quiz.title,
-          studentName: attempt.user.fullName,
-          studentUsername: attempt.user.username,
-          gradeLabel: gradeFolder,
-          classLabel: classFolder,
-          submittedAt: now,
-          questions: attempt.quiz.questions,
-          answers: finalAnswers as Record<string, AnyAnswerPayload>,
-        });
-
-        const uploaded = await uploadConsolidatedPdfToDrive({
-          pdfBytes,
-          gradeFolder,
-          classFolder,
-          examTitle: attempt.quiz.title,
-          studentName: attempt.user.fullName,
-          studentUsername: attempt.user.username,
-        });
-
-        if (uploaded?.viewUrl) {
-          submissionPdfUrl = uploaded.viewUrl;
-        }
-      } catch (pdfErr) {
-        console.error("Không thể tổng hợp/đẩy file PDF lên Drive:", pdfErr);
-      }
-    }
-
-    // Nếu đã đẩy thành công 1 file PDF tổng hợp lên Drive -> xóa base64 ảnh/PDF khỏi DB để Neon luôn siêu nhẹ
-    const answersForDb = submissionPdfUrl
-      ? stripHeavyMediaForDb(finalAnswers)
-      : finalAnswers;
-
-    await prisma.quizAttempt.update({
-      where: { id: attempt.id },
+    // Chốt nguyên tử status = SUBMITTED trước để tránh race condition khi nộp trùng / hết giờ
+    const claimed = await prisma.quizAttempt.updateMany({
+      where: { id: attempt.id, status: "IN_PROGRESS" },
       data: {
         status: "SUBMITTED",
         gradingStatus,
-        answersJson: JSON.stringify(answersForDb),
-        submissionPdfUrl,
+        answersJson: JSON.stringify(finalAnswers),
         score,
         correctCount,
         totalQuestions,
@@ -244,18 +275,62 @@ export async function POST(
       },
     });
 
-    return NextResponse.json({
-      attemptId: attempt.id,
+    if (claimed.count === 0) {
+      const fresh = await prisma.quizAttempt.findUnique({ where: { id: attempt.id } });
+      if (!fresh) {
+        return NextResponse.json({ error: "Không tìm thấy phiên làm bài" }, { status: 404 });
+      }
+      let freshAnswers: AnswerMap = {};
+      try {
+        freshAnswers = JSON.parse(fresh.answersJson);
+      } catch {
+        freshAnswers = {};
+      }
+      return buildSubmittedResponse({
+        gradingStatus: fresh.gradingStatus,
+        submissionPdfUrl: fresh.submissionPdfUrl,
+        score: fresh.score,
+        correctCount: fresh.correctCount,
+        totalQuestions: fresh.totalQuestions,
+        durationSeconds: fresh.durationSeconds,
+        lateLocked: isLate,
+        answersToReturn: freshAnswers,
+      });
+    }
+
+    // Tổng hợp PDF và đẩy lên Google Drive sau khi đã chốt bài an toàn trong DB
+    const submissionPdfUrl = await generateAndUploadSubmissionPdf({
+      quizTitle: attempt.quiz.title,
+      quizTargetGrade: attempt.quiz.targetGrade,
+      studentName: attempt.user.fullName,
+      studentUsername: attempt.user.username,
+      classGroup: attempt.user.classGroup,
+      submittedAt: now,
+      questions: attempt.quiz.questions,
+      answers: finalAnswers as Record<string, AnyAnswerPayload>,
+    });
+
+    if (submissionPdfUrl) {
+      await prisma.quizAttempt.update({
+        where: { id: attempt.id },
+        data: {
+          submissionPdfUrl,
+          answersJson: JSON.stringify(
+            stripHeavyMediaFromAnswers(finalAnswers as Record<string, AnyAnswerPayload>)
+          ),
+        },
+      });
+    }
+
+    return buildSubmittedResponse({
       gradingStatus,
       submissionPdfUrl,
       score,
       correctCount,
       totalQuestions,
-      mcqCount: mcqQuestions.length,
-      essayCount: essayQuestions.length,
       durationSeconds,
       lateLocked: isLate,
-      review,
+      answersToReturn: finalAnswers,
     });
   } catch {
     return NextResponse.json(

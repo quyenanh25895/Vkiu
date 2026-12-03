@@ -94,3 +94,30 @@ export function groupQuestionsBySection<
 
   return groups;
 }
+
+/**
+ * Định dạng điểm số không làm tròn mất bước 0.25 (VD: 2.75 -> "2.75", 8.5 -> "8.5", 9 -> "9.0").
+ */
+export function formatScore(score: number): string {
+  const rounded = Math.round(score * 100) / 100;
+  if (Math.abs(rounded * 10 - Math.round(rounded * 10)) > 1e-6) {
+    return rounded.toFixed(2);
+  }
+  return rounded.toFixed(1);
+}
+
+/**
+ * Thang điểm hiển thị tối đa của 1 đề:
+ * - Đề Tự luận / Kết hợp có tổng điểm tối đa <= 10 (VD: Đọc hiểu 3đ, 4đ, hoặc đề 10đ): dùng đúng tổng điểm.
+ * - Đề Trắc nghiệm thuần hoặc tổng > 10: thang 10.
+ */
+export function getQuizScaleMax(
+  questions: Array<{ questionType: string; maxScore: number }>
+): number {
+  const hasEssay = questions.some((q) => q.questionType === "ESSAY");
+  const totalMax = questions.reduce((sum, q) => sum + q.maxScore, 0);
+  if (hasEssay && totalMax > 0 && totalMax <= 10) {
+    return Math.round(totalMax * 100) / 100;
+  }
+  return 10;
+}

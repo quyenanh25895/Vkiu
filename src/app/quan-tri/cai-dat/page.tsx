@@ -115,7 +115,10 @@ export default async function AdminSettingsPage() {
               defaultChecked={settings.showDemoCredentials}
             />
             <span>
-              Hiển thị khung tài khoản mẫu trên trang Đăng nhập *(nên <strong>tắt</strong> khi đưa website cho học sinh dùng thật)*
+              Hiển thị khung tài khoản mẫu trên trang Đăng nhập{" "}
+              <em className="text-[#57534E]">
+                (nên <strong>tắt</strong> khi đưa website cho học sinh dùng thật)
+              </em>
             </span>
           </label>
 
