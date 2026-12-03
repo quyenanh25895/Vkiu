@@ -31,3 +31,6 @@ prisma/dev.db-journal
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# graphify local knowledge graph output
+graphify-out/
