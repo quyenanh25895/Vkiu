@@ -1,13 +1,14 @@
 // Prisma Schema cho Website Giáo Dục Cá Nhân (Môn Ngữ Văn)
-// Chuẩn bị sẵn cho Neon PostgreSQL (đổi provider thành "postgresql" khi có DATABASE_URL Neon)
+// Hỗ trợ PostgreSQL trên Supabase (Transaction Pooler + Session Direct URL) hoặc Neon
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model ClassGroup {

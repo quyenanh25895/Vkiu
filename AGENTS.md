@@ -3,8 +3,8 @@
 ## Tech Stack (Bắt buộc tuân thủ)
 
 - Framework: Next.js (App Router) + TypeScript + Tailwind CSS.
-- Database: Neon PostgreSQL kết hợp Prisma ORM (không dùng Supabase, MongoDB hay SQLite).
-- Authentication: Auth.js (NextAuth) hoặc Better Auth lưu session/user trực tiếp trong Neon PostgreSQL.
+- Database: PostgreSQL (Supabase / Neon) kết hợp Prisma ORM (`DATABASE_URL` + `DIRECT_URL`; không dùng MongoDB hay SQLite).
+- Authentication: Auth.js (NextAuth) lưu session/user trực tiếp trong PostgreSQL.
 - File Storage: Lưu trữ giáo án, PDF, Word trên Google Drive cá nhân (5TB) thông qua lưu URL/File ID vào database; video bài giảng nhúng từ YouTube Unlisted. Tuyệt đối không lưu file upload vào thư mục `public/` của Next.js.
 
 ## Role & Access Control (RBAC)
@@ -64,7 +64,7 @@ Trước khi báo hoàn thành, agent **BẮT BUỘC** gọi một subagent đ�
    - **Parser nhập đề (AI / Word / PDF)**: `src/lib/gemini.ts` và các route/component nhập câu hỏi hàng loạt.
 
 **Yêu cầu xử lý kết quả review chéo:**
-- Subagent phải soi kỹ: đúng yêu cầu, bảo mật RBAC (không lộ đáp án khi đang làm bài, không hở quyền `/lop-hoc/*` hay `/quan-tri/*`), an toàn dữ liệu Neon PostgreSQL, edge cases và code dư thừa.
+- Subagent phải soi kỹ: đúng yêu cầu, bảo mật RBAC (không lộ đáp án khi đang làm bài, không hở quyền `/lop-hoc/*` hay `/quan-tri/*`), an toàn dữ liệu PostgreSQL (Supabase / Neon), edge cases và code dư thừa.
 - Bắt buộc sửa triệt để mọi vấn đề mức **Critical** và **Important** trước khi chạy `tsc --noEmit` / `npm run build` và báo hoàn thành.
 - Trong câu trả lời cuối, ghi gọn 1 dòng kết quả review chéo (ví dụ: `🔍 Subagent review chéo: Đạt — đã xử lý X góp ý`).
 - *Ngoại lệ*: Sửa nhỏ 1–2 file thuần giao diện (font, màu sắc, text, CSS) hoặc chỉnh file Markdown không cần gọi subagent để giữ tốc độ nhanh.
