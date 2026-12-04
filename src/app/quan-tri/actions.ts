@@ -10,6 +10,7 @@ import { requireTeacher } from "@/lib/auth-guard";
 import { extractDriveFileId } from "@/lib/gdrive";
 import { parseBulkQuestionsText } from "@/lib/question-parser";
 import { computeQuizScore, getQuizRevealSettingKey } from "@/lib/quiz-access";
+import { getAttemptAiDraftKey, getQuizRubricKey } from "@/lib/ai-grading";
 
 // ============ ZOD SCHEMAS ============
 
@@ -559,10 +560,23 @@ export async function deleteQuiz(formData: FormData) {
   await requireTeacher();
   const id = idSchema.safeParse(formData.get("id"));
   if (!id.success) return;
-  await prisma.quiz.delete({ where: { id: id.data } });
-  await prisma.appSetting.deleteMany({
-    where: { key: getQuizRevealSettingKey(id.data) },
+
+  const attemptIds = await prisma.quizAttempt.findMany({
+    where: { quizId: id.data },
+    select: { id: true },
   });
+  const keysToClean = [
+    getQuizRevealSettingKey(id.data),
+    getQuizRubricKey(id.data),
+    ...attemptIds.map((a) => getAttemptAiDraftKey(a.id)),
+  ];
+
+  await prisma.$transaction([
+    prisma.quiz.delete({ where: { id: id.data } }),
+    prisma.appSetting.deleteMany({
+      where: { key: { in: keysToClean } },
+    }),
+  ]);
   revalidatePath("/quan-tri/de-thi");
   revalidatePath("/quan-tri");
   revalidatePath("/quan-tri/thong-ke");
@@ -634,7 +648,7 @@ export async function gradeEssayAttempt(formData: FormData) {
       quiz: { include: { questions: { orderBy: { order: "asc" } } } },
     },
   });
-  if (!attempt) return;
+  if (!attempt || attempt.status !== "SUBMITTED") return;
 
   let answers: Record<string, unknown> = {};
   try {
@@ -651,7 +665,10 @@ export async function gradeEssayAttempt(formData: FormData) {
     totalMax += q.maxScore;
     if (q.questionType === "ESSAY") {
       const rawScore = Number(formData.get(`score_${q.id}`) ?? 0);
-      const clamped = Math.max(0, Math.min(q.maxScore, isNaN(rawScore) ? 0 : rawScore));
+      const clamped = Math.max(
+        0,
+        Math.min(q.maxScore, Number.isFinite(rawScore) ? rawScore : 0)
+      );
       const comment = String(formData.get(`comment_${q.id}`) ?? "").trim();
       essayScores[q.id] = { score: clamped, comment };
       totalEarned += clamped;

@@ -12,6 +12,8 @@ import { QuestionForm } from "@/components/QuestionForm";
 import { EditableSectionHeader } from "@/components/EditableSectionHeader";
 import { EditableQuestionCard } from "@/components/EditableQuestionCard";
 import { ClassTargetSelector } from "@/components/ClassTargetSelector";
+import { QuizRubricManager } from "@/components/QuizRubricManager";
+import { getQuizRubric } from "@/lib/ai-grading";
 import { ANSWER_REVEAL_LABELS, getQuizRevealMode } from "@/lib/quiz-access";
 import { groupQuestionsBySection } from "@/lib/utils";
 import { ArrowLeft, BookOpenText, Save, Settings2, Upload } from "lucide-react";
@@ -33,7 +35,7 @@ export default async function AdminQuizDetailPage({
 }) {
   const { id } = await params;
 
-  const [quiz, courses, classGroups, revealMode] = await Promise.all([
+  const [quiz, courses, classGroups, revealMode, initialRubric] = await Promise.all([
     prisma.quiz.findUnique({
       where: { id },
       include: {
@@ -49,6 +51,7 @@ export default async function AdminQuizDetailPage({
       orderBy: [{ gradeLevel: "desc" }, { classCode: "asc" }],
     }),
     getQuizRevealMode(id),
+    getQuizRubric(id),
   ]);
 
   if (!quiz) notFound();
@@ -199,6 +202,9 @@ export default async function AdminQuizDetailPage({
           </form>
         </details>
       </section>
+
+      {/* Barem / Hướng dẫn chấm dùng cho AI Trợ giảng chấm sơ bộ */}
+      <QuizRubricManager quizId={quiz.id} initialRubric={initialRubric} />
 
       {/* AI Gemini bóc câu hỏi & ngữ liệu từ Word / PDF / Ảnh thẳng vào đề này */}
       <AiExamImporter targetQuizId={quiz.id} compact />

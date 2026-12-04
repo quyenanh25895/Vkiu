@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { BatchAiGradeButton } from "@/components/BatchAiGradeButton";
+import { getAttemptAiDraftKey } from "@/lib/ai-grading";
 import { canUserAccessQuiz } from "@/lib/quiz-access";
 import {
   formatDateTimeVN,
@@ -114,6 +116,21 @@ export default async function AdminStatsPage({
   const selectedScaleMax = selectedQuiz
     ? getQuizScaleMax(selectedQuiz.questions)
     : 10;
+
+  // Kiểm tra những bài chờ chấm nào đã có bản nháp AI để giáo viên dễ nhận biết
+  const pendingInQuiz =
+    selectedQuiz?.attempts.filter((a) => a.gradingStatus === "PENDING_REVIEW") ?? [];
+  const aiDraftRows =
+    pendingInQuiz.length > 0
+      ? await prisma.appSetting.findMany({
+          where: { key: { in: pendingInQuiz.map((a) => getAttemptAiDraftKey(a.id)) } },
+          select: { key: true },
+        })
+      : [];
+  const aiDraftKeySet = new Set(aiDraftRows.map((r) => r.key));
+  const pendingWithoutAiDraft = pendingInQuiz.filter(
+    (a) => !aiDraftKeySet.has(getAttemptAiDraftKey(a.id))
+  );
 
   // Phân tích tỷ lệ sai cho các câu trắc nghiệm của đề đang chọn
   const questionStats =
@@ -272,9 +289,19 @@ export default async function AdminStatsPage({
           </div>
 
           <section className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs">
-            <h2 className="font-literary text-lg font-bold text-[#1F2421]">
-              Bảng điểm chi tiết ({selectedQuiz.attempts.length} lượt nộp)
-            </h2>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <h2 className="font-literary text-lg font-bold text-[#1F2421]">
+                Bảng điểm chi tiết ({selectedQuiz.attempts.length} lượt nộp)
+              </h2>
+              {pendingWithoutAiDraft.length > 0 && (
+                <BatchAiGradeButton
+                  pendingAttempts={pendingWithoutAiDraft.map((a) => ({
+                    id: a.id,
+                    studentName: a.user.fullName,
+                  }))}
+                />
+              )}
+            </div>
             <div className="mt-4 overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
@@ -308,12 +335,19 @@ export default async function AdminStatsPage({
                       </td>
                       <td className="py-3 pr-4 text-xs">
                         {sub.gradingStatus === "PENDING_REVIEW" ? (
-                          <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold text-amber-900">
-                            Chờ chấm tự luận
-                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold text-amber-900">
+                              Chờ cô duyệt
+                            </span>
+                            {aiDraftKeySet.has(getAttemptAiDraftKey(sub.id)) && (
+                              <span className="rounded-full border border-[#244F44]/25 bg-[#EAF2EF] px-2 py-0.5 text-[10px] font-bold text-[#244F44]">
+                                AI đã chấm nháp
+                              </span>
+                            )}
+                          </div>
                         ) : (
                           <span className="rounded-full bg-[#EDF5F2] px-2.5 py-0.5 font-semibold text-[#2F5D50]">
-                            Đã chấm
+                            Đã công bố
                           </span>
                         )}
                       </td>
