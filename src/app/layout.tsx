@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
+import { getSiteSettings } from "@/lib/site-settings";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: "Lớp Ngữ Văn Cô Minh Anh — Nền tảng Học tập & Luyện đề",
-  description:
-    "Website học tập trực tuyến môn Ngữ văn: bài giảng chuyên sâu, kho giáo án Google Drive và hệ thống luyện tập Đọc hiểu – Tự luận – Trắc nghiệm.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSiteSettings();
+  return {
+    title: `${settings.brandName} — ${settings.teacherName}`,
+    description: `Website học tập trực tuyến môn Ngữ văn cùng ${settings.teacherName}: bài giảng chuyên sâu, kho giáo án Google Drive và hệ thống luyện tập Đọc hiểu – Tự luận – Trắc nghiệm.`,
+  };
+}
 
 export default function RootLayout({
   children,

@@ -14,8 +14,8 @@ export interface SiteSettings {
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   brandName: "Lớp Ngữ Văn",
-  teacherName: "Cô Nguyễn Minh Anh",
-  teacherTitle: "Thạc sĩ Văn học • Giáo viên Ngữ văn THCS & THPT",
+  teacherName: "Giáo viên Ngữ văn",
+  teacherTitle: "Giáo viên Ngữ văn THCS & THPT",
   teacherPhone: "0912 345 678",
   teacherEmail: "giaovien@lopnguvan.vn",
   teacherLocation: "Lớp học nhóm nhỏ (10–15 học sinh/ca)",

@@ -1148,7 +1148,7 @@ export async function deleteAnnouncement(formData: FormData) {
 // ============ CÀI ĐẶT TRANG CHỦ, SỬA BÀI GIẢNG & SỬA ĐỀ ============
 
 export async function saveSiteSettings(formData: FormData) {
-  await requireTeacher();
+  const teacher = await requireTeacher();
   const parsed = z
     .object({
       brandName: z.string().trim().min(2).max(120),
@@ -1183,18 +1183,24 @@ export async function saveSiteSettings(formData: FormData) {
     ["SHOW_DEMO_CREDENTIALS", parsed.data.showDemoCredentials ? "true" : "false"],
   ];
 
-  await prisma.$transaction(
-    entries.map(([key, value]) =>
+  await prisma.$transaction([
+    ...entries.map(([key, value]) =>
       prisma.appSetting.upsert({
         where: { key },
         update: { value },
         create: { key, value },
       })
-    )
-  );
+    ),
+    prisma.user.update({
+      where: { id: teacher.id },
+      data: { fullName: parsed.data.teacherName },
+    }),
+  ]);
 
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   revalidatePath("/dang-nhap");
+  revalidatePath("/lop-hoc");
+  revalidatePath("/quan-tri", "layout");
   revalidatePath("/quan-tri/cai-dat");
 }
 

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireTeacher } from "@/lib/auth-guard";
+import { getSiteSettings } from "@/lib/site-settings";
 import { Navbar } from "@/components/Navbar";
 import {
   BarChart3,
@@ -26,7 +27,10 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const teacher = await requireTeacher();
+  const [teacher, settings] = await Promise.all([
+    requireTeacher(),
+    getSiteSettings(),
+  ]);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -41,7 +45,7 @@ export default async function AdminLayout({
                   Bàn làm việc Giáo viên
                 </p>
                 <p className="font-display mt-1 text-xl font-bold leading-snug text-[#1C1917]">
-                  {teacher.fullName}
+                  {settings.teacherName || teacher.fullName}
                 </p>
               </div>
               <nav aria-label="Menu quản trị" className="mt-3 flex flex-wrap gap-1.5 lg:flex-col">
