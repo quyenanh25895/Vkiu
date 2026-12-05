@@ -24,6 +24,7 @@ export default async function AdminStatsPage({
   // Chỉ tải danh sách rút gọn cho thanh tab chọn đề (không tải toàn bộ câu hỏi/bài làm của mọi đề)
   const [quizTabs, students] = await Promise.all([
     prisma.quiz.findMany({
+      where: { isGameOnly: false },
       select: {
         id: true,
         title: true,

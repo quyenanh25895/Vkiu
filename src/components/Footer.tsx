@@ -10,7 +10,7 @@ export async function Footer() {
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-3">
         <div>
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#8F2D22] text-white ring-1 ring-[#B8925A]/50">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#8F2D22] text-white ring-1 ring-[#B8925A]/50">
               <BookOpen className="h-5 w-5" />
             </span>
             <div>
@@ -40,6 +40,11 @@ export async function Footer() {
             <li>
               <Link href="/#tai-lieu-mien-phi" className="hover:text-[#FFFDF9] transition-colors">
                 Kho tài liệu & Đề thi thử miễn phí
+              </Link>
+            </li>
+            <li>
+              <Link href="/choi" className="hover:text-[#FFFDF9] transition-colors">
+                Đấu trường Trắc nghiệm (Chơi Game)
               </Link>
             </li>
             <li>

@@ -115,8 +115,10 @@ model Quiz {
   openAt          DateTime?
   closeAt         DateTime?
   isPublic        Boolean       @default(false)
+  isGameOnly      Boolean       @default(false)
   questions       Question[]
   attempts        QuizAttempt[]
+  gameRooms       GameRoom[]
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 }
@@ -184,4 +186,62 @@ model AppSetting {
   key       String   @id
   value     String   @default("")
   updatedAt DateTime @updatedAt
+}
+
+model GameDeck {
+  id          String     @id @default(cuid())
+  title       String
+  deckType    String     @default("PAIR") // "PAIR" | "POEM_FILL"
+  targetGrade String     @default("")
+  description String     @default("")
+  itemsJson   String     @default("[]")
+  isPublic    Boolean    @default(true)
+  gameRooms   GameRoom[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model GameRoom {
+  id                 String            @id @default(cuid())
+  pinCode            String            @unique
+  mode               String            @default("CLASSIC") // "CLASSIC" | "TEAM_BATTLE" | "MILLIONAIRE" | "MATCH_CARDS" | "POEM_FILL"
+  quizId             String?
+  quiz               Quiz?             @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  deckId             String?
+  deck               GameDeck?         @relation(fields: [deckId], references: [id], onDelete: Cascade)
+  title              String
+  status             String            @default("OPEN") // "OPEN" | "CLOSED"
+  secondsPerQuestion Int               @default(25)
+  configJson         String            @default("{}")
+  participants       GameParticipant[]
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@index([quizId])
+  @@index([deckId])
+}
+
+model GameParticipant {
+  id                String    @id @default(cuid())
+  roomId            String
+  room              GameRoom  @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  playerToken       String    @unique
+  userId            String?
+  nickname          String
+  avatar            String    @default("🦉")
+  teamName          String    @default("")
+  score             Int       @default(0)
+  streak            Int       @default(0)
+  bestStreak        Int       @default(0)
+  correctCount      Int       @default(0)
+  durationMs        Int       @default(0)
+  currentIndex      Int       @default(0)
+  questionStartedAt DateTime?
+  answersJson       String    @default("{}")
+  metaJson          String    @default("{}")
+  finishedAt        DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([roomId, score(sort: Desc)])
 }

@@ -66,8 +66,9 @@ export default async function ClassroomDashboardPage({
     prisma.quiz.findMany({
       where:
         user.role === "TEACHER"
-          ? {}
+          ? { isGameOnly: false }
           : {
+              isGameOnly: false,
               AND: [
                 targetClassFilter,
                 {

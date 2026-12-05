@@ -51,6 +51,14 @@ Người dùng không cần nhớ tên skill để gọi thủ công. Với mỗ
 | Triển khai Vercel, env production, tối ưu build | `vercel-deployment` |
 | **Trước khi báo hoàn thành mọi thay đổi code** | `verification-before-completion` (kết hợp `lint-and-validate` khi cần) |
 
+## Quy tắc BẮT BUỘC lưu Plan lớn trước khi triển khai
+
+Với mọi kế hoạch tính năng mới hoặc thay đổi quy mô lớn (sửa từ **3 file code trở lên**, thêm bảng DB, hoặc triển khai tính năng nhiều bước), agent **BẮT BUỘC** thực hiện đúng trình tự sau trước khi viết code:
+
+1. **Lưu file plan vào dự án**: Lưu đầy đủ kế hoạch vào thư mục `docs/plans/` và **đặt tên file theo tên chức năng** dạng `docs/plans/plan-<ten-chuc-nang>.md` (ví dụ: `docs/plans/plan-dau-truong-trac-nghiem-quiz-game.md`).
+2. **Xác nhận rồi mới triển khai**: Chỉ bắt đầu viết code sau khi file plan đã được lưu trong `docs/plans/` (và được người dùng duyệt nếu đang ở bước lập kế hoạch).
+3. **Cập nhật trạng thái sau khi xong**: Khi hoàn thành triển khai, đánh dấu `[x]` các bước đã xong và cập nhật trạng thái trong file plan tương ứng.
+
 ## Quy tắc BẮT BUỘC Review chéo bằng Subagent
 
 Trước khi báo hoàn thành, agent **BẮT BUỘC** gọi một subagent độc lập (`research`, ngữ cảnh sạch — chỉ truyền mục tiêu yêu cầu và `git diff` / danh sách file thay đổi) để kiểm tra chéo theo tiêu chí của `requesting-code-review` + `ponytail-review` nếu thay đổi thỏa **ít nhất 1** điều kiện sau:

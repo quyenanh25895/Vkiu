@@ -26,6 +26,7 @@ interface TargetScope {
 }
 
 interface AccessQuiz extends TargetScope {
+  isGameOnly?: boolean;
   course?: TargetScope | null;
 }
 
@@ -61,6 +62,7 @@ export function canUserAccessCourse(user: AccessUser, course: TargetScope): bool
  */
 export function canUserAccessQuiz(user: AccessUser, quiz: AccessQuiz): boolean {
   if (user.role === "TEACHER") return true;
+  if (quiz.isGameOnly) return false;
   if (!matchesTargetScope(user, quiz, false)) return false;
   if (quiz.course && !matchesTargetScope(user, quiz.course, true)) return false;
   return true;

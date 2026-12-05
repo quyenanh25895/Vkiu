@@ -11,6 +11,11 @@ import { extractDriveFileId } from "@/lib/gdrive";
 import { parseBulkQuestionsText } from "@/lib/question-parser";
 import { computeQuizScore, getQuizRevealSettingKey } from "@/lib/quiz-access";
 import { getAttemptAiDraftKey, getQuizRubricKey } from "@/lib/ai-grading";
+import {
+  filterPlayableMcqQuestions,
+  generateUniquePinCode,
+  normalizeTeamNames,
+} from "@/lib/game";
 
 // ============ ZOD SCHEMAS ============
 
@@ -1297,4 +1302,130 @@ export async function updateQuizSettings(formData: FormData) {
   revalidatePath(`/quan-tri/de-thi/${parsed.data.quizId}`);
   revalidatePath("/quan-tri/de-thi");
   revalidatePath("/lop-hoc");
+}
+
+// ============ ĐẤU TRƯỜNG GAME (QUIZ.COM MODE) ============
+
+const createGameRoomSchema = z.object({
+  quizId: z.string().trim().min(1),
+  title: z.string().trim().max(180).optional().default(""),
+  mode: z.enum(["CLASSIC", "TEAM_BATTLE"]).default("CLASSIC"),
+  teamNames: z.string().trim().max(300).optional().default(""),
+  secondsPerQuestion: z.coerce.number().int().min(10).max(90).default(25),
+});
+
+export async function createGameRoom(formData: FormData) {
+  await requireTeacher();
+
+  const parsed = createGameRoomSchema.safeParse({
+    quizId: formData.get("quizId"),
+    title: formData.get("title") ?? "",
+    mode: formData.get("mode") ?? "CLASSIC",
+    teamNames: formData.get("teamNames") ?? "",
+    secondsPerQuestion: formData.get("secondsPerQuestion") ?? 25,
+  });
+  if (!parsed.success) {
+    redirect("/quan-tri/game?error=invalid");
+  }
+
+  const quiz = await prisma.quiz.findUnique({
+    where: { id: parsed.data.quizId },
+    include: {
+      questions: {
+        select: {
+          id: true,
+          questionType: true,
+          correctOption: true,
+          optionA: true,
+          optionB: true,
+          optionC: true,
+          optionD: true,
+        },
+      },
+    },
+  });
+
+  if (!quiz) {
+    redirect("/quan-tri/game?error=not_found");
+  }
+
+  const playableCount = filterPlayableMcqQuestions(quiz.questions).length;
+  if (playableCount === 0) {
+    redirect("/quan-tri/game?error=no_mcq");
+  }
+
+  const configJson =
+    parsed.data.mode === "TEAM_BATTLE"
+      ? JSON.stringify({ teams: normalizeTeamNames(parsed.data.teamNames) })
+      : "{}";
+
+  const pinCode = await generateUniquePinCode();
+  await prisma.gameRoom.create({
+    data: {
+      pinCode,
+      mode: parsed.data.mode,
+      quizId: quiz.id,
+      title: parsed.data.title || quiz.title,
+      status: "OPEN",
+      secondsPerQuestion: parsed.data.secondsPerQuestion,
+      configJson,
+    },
+  });
+
+  revalidatePath("/quan-tri/game");
+  redirect(`/quan-tri/game/${pinCode}`);
+}
+
+export async function toggleGameRoomStatus(formData: FormData) {
+  await requireTeacher();
+
+  const parsed = z
+    .object({
+      id: z.string().trim().min(1),
+      status: z.enum(["OPEN", "CLOSED"]),
+    })
+    .safeParse({
+      id: formData.get("id"),
+      status: formData.get("status"),
+    });
+  if (!parsed.success) return;
+
+  const existing = await prisma.gameRoom.findUnique({
+    where: { id: parsed.data.id },
+    select: { id: true, pinCode: true },
+  });
+  if (!existing) return;
+
+  await prisma.gameRoom.update({
+    where: { id: existing.id },
+    data: { status: parsed.data.status },
+  });
+
+  revalidatePath("/quan-tri/game");
+  revalidatePath(`/quan-tri/game/${existing.pinCode}`);
+  revalidatePath(`/choi/${existing.pinCode}`);
+}
+
+export async function deleteGameRoom(formData: FormData) {
+  await requireTeacher();
+
+  const id = idSchema.safeParse(formData.get("id"));
+  const redirectToList = formData.get("redirectToList") === "1";
+  if (!id.success) return;
+
+  const existing = await prisma.gameRoom.findUnique({
+    where: { id: id.data },
+    select: { pinCode: true },
+  });
+  if (!existing) return;
+
+  await prisma.gameRoom.delete({ where: { id: id.data } });
+
+  revalidatePath("/quan-tri/game");
+  revalidatePath(`/quan-tri/game/${existing.pinCode}`);
+  revalidatePath(`/choi/${existing.pinCode}`);
+
+  if (redirectToList) {
+    redirect("/quan-tri/game");
+  }
 }

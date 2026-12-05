@@ -18,7 +18,7 @@ export default async function AdminDashboardPage() {
   ] = await Promise.all([
     prisma.user.count({ where: { role: "STUDENT" } }),
     prisma.course.count(),
-    prisma.quiz.count(),
+    prisma.quiz.count({ where: { isGameOnly: false } }),
     prisma.quizAttempt.count({
       where: { status: "SUBMITTED", gradingStatus: "PENDING_REVIEW" },
     }),
@@ -107,11 +107,13 @@ export default async function AdminDashboardPage() {
             <Link
               key={item.label}
               href={item.href}
-              className="editorial-card editorial-card-hover rounded-2xl p-5"
+              className="editorial-card editorial-card-hover min-w-0 rounded-2xl p-4"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-[#57534E]">{item.label}</span>
-                <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${item.color}`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate whitespace-nowrap text-xs font-medium text-[#57534E] xl:text-[13px]">
+                  {item.label}
+                </span>
+                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${item.color}`}>
                   <Icon className="h-4 w-4" />
                 </span>
               </div>

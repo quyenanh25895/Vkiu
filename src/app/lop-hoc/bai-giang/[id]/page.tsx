@@ -57,6 +57,7 @@ export default async function LessonDetailPage({
 
   const relatedQuizzes = lesson.course.quizzes.filter((q) =>
     canUserAccessQuiz(user, {
+      isGameOnly: q.isGameOnly,
       isPublic: q.isPublic,
       targetGrade: q.targetGrade,
       classGroupId: q.classGroupId,

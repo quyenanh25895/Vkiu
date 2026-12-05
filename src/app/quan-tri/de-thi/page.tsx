@@ -6,7 +6,7 @@ import { ClassTargetSelector } from "@/components/ClassTargetSelector";
 import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
 import { ANSWER_REVEAL_LABELS } from "@/lib/quiz-access";
 import { formatDateTimeVN, formatTargetClassLabel } from "@/lib/utils";
-import { ClipboardList, Clock, Edit3, Plus, Trash2, Users } from "lucide-react";
+import { ClipboardList, Clock, Edit3, Gamepad2, Plus, Trash2, Users } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +31,7 @@ export default async function AdminQuizzesPage() {
           select: {
             questions: true,
             attempts: { where: { status: "SUBMITTED" } },
+            gameRooms: true,
           },
         },
       },
@@ -201,25 +202,44 @@ export default async function AdminQuizzesPage() {
                 <p className="mt-1.5 text-sm text-[#544C44]">{quiz.description}</p>
               )}
               <div className="mt-3 flex flex-wrap gap-2 text-xs text-[#6B635B]">
-                <span className="inline-flex items-center gap-1 rounded-lg bg-[#9B3B2E]/10 px-2.5 py-1 font-semibold text-[#9B3B2E]">
-                  <Users className="h-3.5 w-3.5" />
-                  {formatTargetClassLabel(quiz.targetGrade, quiz.classGroup)}
-                </span>
+                {quiz.isGameOnly && (
+                  <span className="inline-flex items-center gap-1 rounded-lg border border-[#B8925A]/60 bg-[#FAF5EA] px-2.5 py-1 font-semibold text-[#8F2D22]">
+                    <Gamepad2 className="h-3.5 w-3.5" />
+                    Đấu trường Game (Ẩn khỏi Lớp học)
+                  </span>
+                )}
+                {(!quiz.isGameOnly || quiz.targetGrade || quiz.classGroup) && (
+                  <span className="inline-flex items-center gap-1 rounded-lg bg-[#9B3B2E]/10 px-2.5 py-1 font-semibold text-[#9B3B2E]">
+                    <Users className="h-3.5 w-3.5" />
+                    {formatTargetClassLabel(quiz.targetGrade, quiz.classGroup)}
+                  </span>
+                )}
                 <span className="rounded-lg bg-amber-100 px-2.5 py-1 font-semibold text-amber-900">
                   {EXAM_TYPE_LABELS[quiz.examType] ?? quiz.examType}
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-lg bg-[#F3ECE1] px-2.5 py-1 font-medium text-[#3A332C]">
-                  <Clock className="h-3.5 w-3.5" /> {quiz.durationMinutes} phút
-                </span>
+                {!quiz.isGameOnly && (
+                  <span className="inline-flex items-center gap-1 rounded-lg bg-[#F3ECE1] px-2.5 py-1 font-medium text-[#3A332C]">
+                    <Clock className="h-3.5 w-3.5" /> {quiz.durationMinutes} phút
+                  </span>
+                )}
                 <span className="rounded-lg bg-[#F3ECE1] px-2.5 py-1 font-medium text-[#3A332C]">
                   {quiz._count.questions} câu hỏi
                 </span>
-                <span className="rounded-lg bg-[#EDF5F2] px-2.5 py-1 font-medium text-[#2F5D50]">
-                  {quiz._count.attempts} lượt nộp
-                </span>
-                <span className="rounded-lg bg-[#F3ECE1] px-2.5 py-1">
-                  Tối đa {quiz.maxAttempts} lần
-                </span>
+                {quiz._count.gameRooms > 0 && (
+                  <span className="rounded-lg bg-[#FAF5EA] px-2.5 py-1 font-medium text-[#8F2D22]">
+                    {quiz._count.gameRooms} phòng Game
+                  </span>
+                )}
+                {!quiz.isGameOnly && (
+                  <>
+                    <span className="rounded-lg bg-[#EDF5F2] px-2.5 py-1 font-medium text-[#2F5D50]">
+                      {quiz._count.attempts} lượt nộp
+                    </span>
+                    <span className="rounded-lg bg-[#F3ECE1] px-2.5 py-1">
+                      Tối đa {quiz.maxAttempts} lần
+                    </span>
+                  </>
+                )}
               </div>
               {(quiz.openAt || quiz.closeAt) && (
                 <p className="mt-2 text-xs text-[#8C837A]">
@@ -228,7 +248,7 @@ export default async function AdminQuizzesPage() {
               )}
             </div>
 
-            <div className="mt-4 flex items-center justify-between border-t border-[#EFE8DD] pt-3">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#EFE8DD] pt-3">
               <Link
                 href={`/quan-tri/de-thi/${quiz.id}`}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#2F5D50] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#244A3F]"
@@ -238,7 +258,7 @@ export default async function AdminQuizzesPage() {
               <form action={deleteQuiz}>
                 <input type="hidden" name="id" value={quiz.id} />
                 <ConfirmSubmitButton
-                  confirmMessage={`Xác nhận XÓA VĨNH VIỄN đề "${quiz.title}"?\n\nToàn bộ ${quiz._count.questions} câu hỏi và ${quiz._count.attempts} lượt bài làm / điểm số của học sinh thuộc đề này sẽ bị xóa và không thể khôi phục!`}
+                  confirmMessage={`Xác nhận XÓA VĨNH VIỄN đề "${quiz.title}"?\n\nToàn bộ ${quiz._count.questions} câu hỏi, ${quiz._count.attempts} lượt bài làm học sinh${quiz._count.gameRooms > 0 ? ` và ${quiz._count.gameRooms} phòng Đấu trường Game (kèm bảng xếp hạng)` : ""} thuộc đề này sẽ bị xóa và không thể khôi phục!`}
                   className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
                 >
                   <Trash2 className="h-3.5 w-3.5" /> Xóa đề

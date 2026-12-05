@@ -34,3 +34,6 @@ next-env.d.ts
 
 # graphify local knowledge graph output
 graphify-out/
+
+#keys Vercel
+/Key
