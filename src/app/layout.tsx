@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import { getSiteSettings } from "@/lib/site-settings";
 import "./globals.css";
 
@@ -30,6 +31,7 @@ export default function RootLayout({
         className="min-h-screen flex flex-col antialiased selection:bg-[#8F2D22]/15 selection:text-[#1C1917]"
       >
         {children}
+        <Analytics />
       </body>
     </html>
   );
