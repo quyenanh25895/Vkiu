@@ -7,13 +7,18 @@
 interface GeminiModelSpec {
   id: string;
   thinkingLevel?: "MINIMAL" | "LOW";
+  textOnly?: boolean;
+  maxOutputTokensCap?: number;
 }
 
 const DEFAULT_FALLBACK_MODELS: GeminiModelSpec[] = [
   { id: "gemini-3.1-flash-lite" },
   { id: "gemini-3.5-flash-lite" },
+  { id: "gemini-3-flash-preview", thinkingLevel: "MINIMAL" },
   { id: "gemini-4-hydrogen", thinkingLevel: "LOW" },
   { id: "gemini-flash-lite-latest" },
+  { id: "gemma-4-31b-it", textOnly: true, maxOutputTokensCap: 8_192 },
+  { id: "gemma-4-26b-a4b-it", textOnly: true, maxOutputTokensCap: 8_192 },
 ];
 
 const DEFAULT_TOTAL_BUDGET_MS = 48_000;
@@ -93,14 +98,26 @@ function parseGeminiErrorMessage(rawText: string): string {
   return rawText.replace(/\s+/g, " ").trim().slice(0, 200);
 }
 
-function buildModelQueue(customModel?: string): GeminiModelSpec[] {
-  if (!customModel) return DEFAULT_FALLBACK_MODELS;
-  const existing = DEFAULT_FALLBACK_MODELS.find((m) => m.id === customModel);
-  const first: GeminiModelSpec = existing ?? {
-    id: customModel,
-    ...(customModel.startsWith("gemini-4-") ? { thinkingLevel: "LOW" as const } : {}),
-  };
-  return [first, ...DEFAULT_FALLBACK_MODELS.filter((m) => m.id !== customModel)];
+function buildModelQueue(
+  customModel: string | undefined,
+  hasInlineMedia: boolean
+): GeminiModelSpec[] {
+  let baseQueue = DEFAULT_FALLBACK_MODELS;
+  if (customModel) {
+    const existing = DEFAULT_FALLBACK_MODELS.find((m) => m.id === customModel);
+    const first: GeminiModelSpec = existing ?? {
+      id: customModel,
+      ...(customModel.startsWith("gemini-4-")
+        ? { thinkingLevel: "LOW" as const }
+        : {}),
+      ...(customModel.startsWith("gemma-")
+        ? { textOnly: true, maxOutputTokensCap: 8_192 }
+        : {}),
+    };
+    baseQueue = [first, ...DEFAULT_FALLBACK_MODELS.filter((m) => m.id !== customModel)];
+  }
+
+  return hasInlineMedia ? baseQueue.filter((m) => !m.textOnly) : baseQueue;
 }
 
 /**
@@ -185,9 +202,13 @@ async function callSingleGeminiModel(
     spec.id
   )}:generateContent`;
 
+  const effectiveMaxOutputTokens = spec.maxOutputTokensCap
+    ? Math.min(options.maxOutputTokens, spec.maxOutputTokensCap)
+    : options.maxOutputTokens;
+
   const generationConfig: Record<string, unknown> = {
     temperature: options.temperature,
-    maxOutputTokens: options.maxOutputTokens,
+    maxOutputTokens: effectiveMaxOutputTokens,
     ...(options.responseMimeType ? { responseMimeType: options.responseMimeType } : {}),
     ...(spec.thinkingLevel
       ? { thinkingConfig: { thinkingLevel: spec.thinkingLevel } }
@@ -279,12 +300,7 @@ async function callSingleGeminiModel(
   const rawErr = await res.text().catch(() => "");
   const cleanErr = parseGeminiErrorMessage(rawErr);
 
-  // Nếu custom model không hỗ trợ thinkingConfig, bỏ thinkingLevel và thử lại 1 lần
-  if (res.status === 400 && spec.thinkingLevel && /thinking/i.test(cleanErr)) {
-    return callSingleGeminiModel({ id: spec.id }, options);
-  }
-
-  // Lỗi API Key không hợp lệ / bị khóa / không có quyền
+  // Kiểm tra lỗi API Key trước tiên để không rơi nhầm vào nhánh retry/fallback
   if (
     res.status === 401 ||
     res.status === 403 ||
@@ -297,6 +313,31 @@ async function callSingleGeminiModel(
         `GEMINI_API_KEY không hợp lệ hoặc bị từ chối quyền truy cập (${res.status}). Hãy kiểm tra lại biến GEMINI_API_KEY trên Vercel / .env.`,
         "AUTH"
       ),
+    };
+  }
+
+  // Nếu model không hỗ trợ thinkingConfig, bỏ thinkingLevel và thử lại 1 lần
+  if (res.status === 400 && spec.thinkingLevel && /thinking/i.test(cleanErr)) {
+    const withoutThinking: GeminiModelSpec = { ...spec };
+    delete withoutThinking.thinkingLevel;
+    return callSingleGeminiModel(withoutThinking, options);
+  }
+
+  // Nếu model dự phòng textOnly (VD: Gemma) báo 400 khi có responseMimeType, thử lại 1 lần không bật JSON mode
+  if (res.status === 400 && spec.textOnly && options.responseMimeType) {
+    return callSingleGeminiModel(spec, {
+      ...options,
+      responseMimeType: undefined,
+    });
+  }
+
+  // Nếu model dự phòng textOnly vẫn báo 400 do cấu hình riêng, bỏ qua sang model tiếp theo
+  if (res.status === 400 && spec.textOnly) {
+    return {
+      ok: false,
+      retryable: false,
+      effectiveSpec: spec,
+      errorSummary: `Model ${spec.id} không hỗ trợ cấu hình này (400)`,
     };
   }
 
@@ -352,7 +393,10 @@ export async function generateWithGeminiFallback(options: {
   perRequestTimeoutMs?: number;
 }): Promise<string> {
   const customModel = process.env.GEMINI_MODEL?.trim();
-  const models = buildModelQueue(customModel);
+  const hasInlineMedia = options.parts.some((p) =>
+    Boolean(p.inline_data || p.inlineData || p.file_data || p.fileData)
+  );
+  const models = buildModelQueue(customModel, hasInlineMedia);
   const deadline = Date.now() + (options.totalBudgetMs ?? DEFAULT_TOTAL_BUDGET_MS);
   const perRequestTimeoutMs =
     options.perRequestTimeoutMs ?? DEFAULT_PER_REQUEST_TIMEOUT_MS;
