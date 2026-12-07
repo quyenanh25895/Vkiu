@@ -72,7 +72,7 @@ export default async function AdminStudentsPage() {
               />
               <select
                 name="classGroupId"
-                className="rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm"
               >
                 <option value="">-- Chưa phân lớp --</option>
                 {classGroups.map((cg) => (
@@ -109,7 +109,7 @@ export default async function AdminStudentsPage() {
                 name="gradeLevel"
                 required
                 defaultValue="12"
-                className="rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm font-medium"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm font-medium"
               >
                 {GRADE_LEVELS.map((g) => (
                   <option key={g} value={g}>
@@ -192,7 +192,7 @@ export default async function AdminStudentsPage() {
           Danh sách học sinh ({students.length})
         </h2>
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-[680px] text-left text-sm">
             <thead>
               <tr className="border-b border-[#EFE8DD] text-xs uppercase text-[#6B635B]">
                 <th className="py-3 pr-4">Học sinh</th>

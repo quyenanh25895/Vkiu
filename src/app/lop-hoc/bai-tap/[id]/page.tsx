@@ -159,7 +159,7 @@ export default async function QuizTakePage({
                         ({formatDateTimeVN(sub.submittedAt)} • {formatDuration(sub.durationSeconds)})
                       </span>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       {sub.gradingStatus === "PENDING_REVIEW" ? (
                         <span className="rounded-full border border-amber-300/60 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900">
                           Chờ cô chấm tự luận
@@ -171,7 +171,7 @@ export default async function QuizTakePage({
                       )}
                       <Link
                         href={`/lop-hoc/bai-lam/${sub.id}`}
-                        className="rounded-lg border border-[#D3C5AE] bg-[#F7F1E5] px-2.5 py-1 text-xs font-semibold text-[#8F2D22] transition-colors hover:bg-[#EFE6D5]"
+                        className="inline-flex min-h-[36px] items-center rounded-lg border border-[#D3C5AE] bg-[#F7F1E5] px-3 py-1.5 text-xs font-semibold text-[#8F2D22] transition-colors hover:bg-[#EFE6D5]"
                       >
                         Xem chi tiết →
                       </Link>

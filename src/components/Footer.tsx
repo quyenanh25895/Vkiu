@@ -72,7 +72,7 @@ export async function Footer() {
             </li>
             <li className="flex items-center gap-2.5">
               <Mail className="h-4 w-4 shrink-0 text-[#D4A96A]" />
-              <span>{settings.teacherEmail}</span>
+              <span className="min-w-0 break-all">{settings.teacherEmail}</span>
             </li>
             <li className="flex items-center gap-2.5">
               <MapPin className="h-4 w-4 shrink-0 text-[#D4A96A]" />
@@ -83,9 +83,28 @@ export async function Footer() {
       </div>
 
       <div className="border-t border-white/10 py-5 text-center text-xs text-[#A59A8B]">
-        <span className="text-[#B8925A]">✦</span> © {new Date().getFullYear()}{" "}
-        {settings.brandName} — {settings.teacherName}. Bảo lưu mọi quyền.{" "}
-        <span className="text-[#B8925A]">✦</span>
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 sm:flex-row sm:px-6">
+          <p>
+            <span className="text-[#B8925A]">✦</span> © {new Date().getFullYear()}{" "}
+            {settings.brandName} — {settings.teacherName}. Bảo lưu mọi quyền.{" "}
+            <span className="text-[#B8925A]">✦</span>
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <Link
+              href="/chinh-sach-bao-mat"
+              className="hover:text-[#FFFDF9] transition-colors"
+            >
+              Chính sách bảo mật
+            </Link>
+            <span aria-hidden="true" className="text-white/25">•</span>
+            <Link
+              href="/dieu-khoan-su-dung"
+              className="hover:text-[#FFFDF9] transition-colors"
+            >
+              Điều khoản sử dụng
+            </Link>
+          </div>
+        </div>
       </div>
     </footer>
   );

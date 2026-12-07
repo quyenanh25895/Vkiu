@@ -62,7 +62,7 @@ export default async function PlayRoomPage({
               Không tìm thấy phòng chơi
             </h1>
             <p className="mt-2 text-sm text-[#57534E]">
-              Mã PIN <strong>{pin}</strong> không tồn tại hoặc đã bị xóa. Vui lòng kiểm tra lại mã PIN từ giáo viên.
+              Mã PIN <strong className="break-all">{pin}</strong> không tồn tại hoặc đã bị xóa. Vui lòng kiểm tra lại mã PIN từ giáo viên.
             </p>
             <Link
               href="/choi"

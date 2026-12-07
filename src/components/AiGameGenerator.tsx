@@ -241,7 +241,7 @@ export function AiGameGenerator() {
               <span className="block text-xs font-semibold text-[#3A332C]">
                 Chế độ phòng chơi
               </span>
-              <div className="mt-1.5 grid grid-cols-2 gap-2">
+              <div className="mt-1.5 grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
                 <button
                   type="button"
                   disabled={loading}

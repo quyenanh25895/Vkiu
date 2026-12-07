@@ -163,7 +163,7 @@ export default async function AdminCoursesPage() {
               <select
                 name="courseId"
                 required
-                className="rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2 text-sm"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2 text-sm"
               >
                 <option value="">-- Chọn chuyên đề * --</option>
                 {courses.map((c) => (
@@ -239,7 +239,7 @@ export default async function AdminCoursesPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <select
                 name="category"
-                className="rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2 text-sm"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2 text-sm"
               >
                 <option value="LESSON_PLAN">Giáo án / Lý thuyết</option>
                 <option value="WORKSHEET">Phiếu bài tập</option>
@@ -248,7 +248,7 @@ export default async function AdminCoursesPage() {
               </select>
               <select
                 name="lessonId"
-                className="rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2 text-sm"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2 text-sm"
               >
                 <option value="">Tài liệu chung (không gắn bài giảng cụ thể)</option>
                 {allLessons.map((l) => (
@@ -295,7 +295,7 @@ export default async function AdminCoursesPage() {
             className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs"
           >
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EFE8DD] pb-3">
-              <div>
+              <div className="min-w-0 max-w-full flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-md bg-[#F3ECE1] px-2 py-0.5 text-xs font-semibold text-[#9B3B2E]">
                     #{course.order}
@@ -317,7 +317,7 @@ export default async function AdminCoursesPage() {
                 )}
                 <form action={updateCourseTarget} className="mt-2.5 flex flex-wrap items-center gap-2">
                   <input type="hidden" name="id" value={course.id} />
-                  <div className="min-w-64">
+                  <div className="w-full min-w-0 sm:w-auto sm:min-w-64">
                     <ClassTargetSelector
                       classGroups={classGroups.map((cg) => ({
                         id: cg.id,
@@ -448,7 +448,7 @@ export default async function AdminCoursesPage() {
                           placeholder="Tóm tắt lý thuyết"
                           className="rounded-lg border border-[#D8CEC0] px-2.5 py-1.5 text-xs sm:col-span-4"
                         />
-                        <div className="flex items-center justify-between sm:col-span-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-4">
                           <label className="flex items-center gap-1.5 text-xs text-[#4A433C]">
                             <input
                               type="checkbox"
@@ -523,15 +523,15 @@ export default async function AdminCoursesPage() {
           {publicMaterials.map((mat) => (
             <div key={mat.id} className="py-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
+                <div className="min-w-0">
                   <a
                     href={mat.driveUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-semibold text-[#1F2421] hover:text-[#9B3B2E] inline-flex items-center gap-1"
+                    className="inline-flex max-w-full items-center gap-1 break-words font-semibold text-[#1F2421] hover:text-[#9B3B2E]"
                   >
-                    {mat.title}
-                    <ExternalLink className="h-3.5 w-3.5" />
+                    <span className="break-words">{mat.title}</span>
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0" />
                   </a>
                   <p className="text-xs text-[#6B635B]">
                     {MATERIAL_CATEGORY_LABELS[mat.category] ?? mat.category} •{" "}
@@ -603,7 +603,7 @@ export default async function AdminCoursesPage() {
                   <select
                     name="category"
                     defaultValue={mat.category}
-                    className="rounded-lg border border-[#D8CEC0] bg-white px-2.5 py-1.5 text-xs"
+                    className="w-full min-w-0 rounded-lg border border-[#D8CEC0] bg-white px-2.5 py-1.5 text-xs"
                   >
                     <option value="LESSON_PLAN">Giáo án / Lý thuyết</option>
                     <option value="WORKSHEET">Phiếu bài tập</option>
@@ -613,7 +613,7 @@ export default async function AdminCoursesPage() {
                   <select
                     name="lessonId"
                     defaultValue={mat.lessonId ?? ""}
-                    className="rounded-lg border border-[#D8CEC0] bg-white px-2.5 py-1.5 text-xs"
+                    className="w-full min-w-0 rounded-lg border border-[#D8CEC0] bg-white px-2.5 py-1.5 text-xs"
                   >
                     <option value="">Tài liệu chung</option>
                     {allLessons.map((l) => (
@@ -641,7 +641,7 @@ export default async function AdminCoursesPage() {
                       compact
                     />
                   </div>
-                  <div className="flex items-center justify-between sm:col-span-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
                     <label className="flex items-center gap-1.5 text-xs text-[#4A433C]">
                       <input type="checkbox" name="isPublic" defaultChecked={mat.isPublic} />
                       Công khai cho khách

@@ -186,7 +186,7 @@ export default async function StudentAttemptReviewPage({
               <h2 className="font-literary text-base font-bold text-[#9B3B2E]">
                 Nhận xét chung của giáo viên
               </h2>
-              <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-[#2C2824]">
+              <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-[#2C2824]">
                 {attempt.teacherFeedback}
               </p>
             </div>
@@ -316,7 +316,7 @@ export default async function StudentAttemptReviewPage({
                             Bài làm của bạn:
                           </p>
                           {essayAns.text ? (
-                            <p className="mt-1.5 whitespace-pre-wrap leading-relaxed text-[#1F2421]">
+                            <p className="mt-1.5 whitespace-pre-wrap break-words leading-relaxed text-[#1F2421]">
                               {essayAns.text}
                             </p>
                           ) : (
@@ -365,7 +365,7 @@ export default async function StudentAttemptReviewPage({
                         {graded?.comment && (
                           <div className="rounded-xl border border-[#9B3B2E]/25 bg-[#FFFDF9] p-3 text-xs text-[#2C2824]">
                             <strong className="text-[#9B3B2E]">Nhận xét riêng của cô:</strong>{" "}
-                            <span className="whitespace-pre-wrap">{graded.comment}</span>
+                            <span className="whitespace-pre-wrap break-words">{graded.comment}</span>
                           </div>
                         )}
                       </div>

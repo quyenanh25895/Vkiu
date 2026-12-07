@@ -185,11 +185,11 @@ export function HostGameBoard({
               <span className="font-semibold text-[#8F2D22]">/choi</span> rồi nhập mã PIN hoặc quét mã QR bên cạnh:
             </p>
 
-            <div className="mt-4 inline-flex flex-col rounded-2xl border-2 border-[#B8925A]/70 bg-[#FAF5EA] px-6 py-4">
-              <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#8F2D22]">
+            <div className="mt-4 inline-flex max-w-full flex-col rounded-2xl border-2 border-[#B8925A]/70 bg-[#FAF5EA] px-4 py-3.5 sm:px-6 sm:py-4">
+              <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#8F2D22]">
                 MÃ PIN PHÒNG CHƠI
               </span>
-              <span className="font-display mt-1 text-4xl font-extrabold tracking-[0.18em] text-[#1C1917] tabular-nums sm:text-5xl">
+              <span className="font-display mt-1 whitespace-nowrap text-3xl font-extrabold tracking-[0.14em] text-[#1C1917] tabular-nums min-[380px]:text-4xl sm:text-5xl sm:tracking-[0.18em]">
                 {formattedPin}
               </span>
             </div>

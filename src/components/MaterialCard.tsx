@@ -36,28 +36,28 @@ export function MaterialCard({
 
   return (
     <article
-      className={`editorial-card editorial-card-hover flex flex-col justify-between rounded-2xl ${
+      className={`editorial-card editorial-card-hover flex min-w-0 flex-col justify-between rounded-2xl ${
         compact ? "p-4" : "p-5 sm:p-6"
       }`}
     >
-      <div>
+      <div className="min-w-0">
         <div className="flex items-center justify-between gap-2">
           <span className="rounded-md border border-[#E5DCCB] bg-[#F7F1E5] px-2.5 py-0.5 text-[11px] font-semibold text-[#8F2D22]">
             {MATERIAL_CATEGORY_LABELS[category] ?? category}
           </span>
-          <FileText className="h-4 w-4 text-[#B8925A]" aria-hidden="true" />
+          <FileText className="h-4 w-4 shrink-0 text-[#B8925A]" aria-hidden="true" />
         </div>
 
         <h3
-          className={`font-display mt-2.5 font-bold leading-snug text-[#1C1917] ${
-            compact ? "text-base" : "text-xl"
+          className={`font-display mt-2.5 break-words font-bold leading-snug text-[#1C1917] ${
+            compact ? "text-base" : "text-lg sm:text-xl"
           }`}
         >
           {title}
         </h3>
 
         {description && (
-          <p className={`mt-1.5 leading-relaxed text-[#57534E] ${compact ? "text-xs" : "text-sm"}`}>
+          <p className={`mt-1.5 break-words leading-relaxed text-[#57534E] ${compact ? "text-xs" : "text-sm"}`}>
             {description}
           </p>
         )}
@@ -72,7 +72,7 @@ export function MaterialCard({
           <iframe
             src={previewUrl}
             title={`Xem trước: ${title}`}
-            className="h-80 w-full"
+            className="h-64 w-full sm:h-80"
             allow="autoplay"
           />
         </div>

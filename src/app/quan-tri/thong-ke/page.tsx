@@ -246,9 +246,9 @@ export default async function AdminStatsPage({
               ) : (
                 <ul className="mt-3 divide-y divide-[#F0E9DE] text-sm">
                   {notSubmittedStudents.map((st) => (
-                    <li key={st.id} className="flex items-center justify-between py-2">
-                      <span className="font-medium text-[#1F2421]">{st.fullName}</span>
-                      <span className="text-xs text-[#6B635B]">
+                    <li key={st.id} className="flex items-center justify-between gap-2 py-2">
+                      <span className="min-w-0 truncate font-medium text-[#1F2421]">{st.fullName}</span>
+                      <span className="shrink-0 text-xs text-[#6B635B]">
                         {st.classGroup?.name ?? "Chưa phân lớp"}
                       </span>
                     </li>
@@ -304,7 +304,7 @@ export default async function AdminStatsPage({
               )}
             </div>
             <div className="mt-4 overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-[760px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-[#EFE8DD] text-xs uppercase text-[#6B635B]">
                     <th className="py-2.5 pr-4">Học sinh</th>

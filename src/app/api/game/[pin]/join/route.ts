@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getActiveApiUser } from "@/lib/auth-guard";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import {
   filterPlayableMcqQuestions,
   generatePlayerToken,
@@ -54,6 +55,45 @@ export async function POST(
       { error: "Thông tin tham gia không hợp lệ." },
       { status: 400 }
     );
+  }
+
+  const ip = getClientIp(req);
+
+  // Chặn spam quét PIN / tạo lượt mới trước khi truy vấn DB (80 lượt / 5 phút / IP / phòng — an toàn Wi-Fi lớp học)
+  if (!parsed.data.playerToken) {
+    const joinRate = checkRateLimit({
+      key: `game-join:${pinCode}:${ip}`,
+      limit: 80,
+      windowMs: 5 * 60 * 1000,
+    });
+    if (!joinRate.allowed) {
+      return NextResponse.json(
+        {
+          error:
+            "Có quá nhiều lượt tham gia mới từ mạng này trong thời gian ngắn. Vui lòng đợi vài giây rồi thử lại.",
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(joinRate.retryAfterSeconds) },
+        }
+      );
+    }
+  } else {
+    // Trần rộng cho reconnect / next question bằng token (chặn bot spam token giả vào DB)
+    const tokenRate = checkRateLimit({
+      key: `game-token:${ip}`,
+      limit: 400,
+      windowMs: 5 * 60 * 1000,
+    });
+    if (!tokenRate.allowed) {
+      return NextResponse.json(
+        { error: "Quá nhiều yêu cầu trong thời gian ngắn. Vui lòng thử lại sau." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(tokenRate.retryAfterSeconds) },
+        }
+      );
+    }
   }
 
   const room = await prisma.gameRoom.findUnique({
@@ -259,7 +299,27 @@ export async function POST(
     }
   }
 
-  // Trường hợp 2: Tham gia mới
+  // Trường hợp 2: Tham gia mới (nếu client gửi token sai kèm nickname thì cũng tính vào hạn mức join mới)
+  if (parsed.data.playerToken) {
+    const fallbackJoinRate = checkRateLimit({
+      key: `game-join:${pinCode}:${ip}`,
+      limit: 80,
+      windowMs: 5 * 60 * 1000,
+    });
+    if (!fallbackJoinRate.allowed) {
+      return NextResponse.json(
+        {
+          error:
+            "Có quá nhiều lượt tham gia mới từ mạng này trong thời gian ngắn. Vui lòng đợi vài giây rồi thử lại.",
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(fallbackJoinRate.retryAfterSeconds) },
+        }
+      );
+    }
+  }
+
   if (room.status !== "OPEN") {
     return NextResponse.json(
       { error: "Phòng chơi hiện đã đóng, không thể tham gia thêm." },

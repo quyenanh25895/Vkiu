@@ -79,9 +79,9 @@ export default async function HomePage() {
         {/* CHƯƠNG MỞ ĐẦU — HERO EDITORIAL */}
         <section className="relative overflow-hidden border-b border-[#E5DCCB]">
           <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:py-20">
-            <div className="lg:col-span-7">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#B8925A]/50 bg-[#FFFDF9] px-4 py-1.5 text-xs font-semibold tracking-wide text-[#8F2D22] shadow-2xs">
-                <Feather className="h-3.5 w-3.5 text-[#B8925A]" />
+            <div className="min-w-0 lg:col-span-7">
+              <div className="inline-flex max-w-full items-center gap-2 rounded-2xl border border-[#B8925A]/50 bg-[#FFFDF9] px-3.5 py-1.5 text-[11px] font-semibold tracking-wide text-[#8F2D22] shadow-2xs sm:rounded-full sm:px-4 sm:text-xs">
+                <Feather className="h-3.5 w-3.5 shrink-0 text-[#B8925A]" />
                 <span>KHÔNG GIAN HỌC TẬP NGỮ VĂN • NHÓM NHỎ CHUYÊN SÂU</span>
               </div>
 
@@ -117,28 +117,28 @@ export default async function HomePage() {
                 </a>
               </div>
 
-              <div className="mt-10 grid grid-cols-3 divide-x divide-[#DFD4C0] border-y border-[#DFD4C0] py-5">
-                <div className="pr-4">
-                  <p className="font-display text-xl font-bold text-[#8F2D22] sm:text-2xl">
+              <div className="mt-10 grid grid-cols-3 divide-x divide-[#DFD4C0] border-y border-[#DFD4C0] py-4 sm:py-5">
+                <div className="min-w-0 pr-2 sm:pr-4">
+                  <p className="font-display text-base font-bold text-[#8F2D22] sm:text-2xl">
                     10+ năm
                   </p>
-                  <p className="mt-1 text-xs font-medium text-[#57534E] sm:text-sm">
+                  <p className="mt-1 text-[11px] font-medium leading-snug text-[#57534E] sm:text-sm">
                     Kinh nghiệm giảng dạy
                   </p>
                 </div>
-                <div className="px-4">
-                  <p className="font-display text-xl font-bold text-[#244F44] sm:text-2xl">
+                <div className="min-w-0 px-2 sm:px-4">
+                  <p className="font-display text-base font-bold text-[#244F44] sm:text-2xl">
                     10–15 HS
                   </p>
-                  <p className="mt-1 text-xs font-medium text-[#57534E] sm:text-sm">
+                  <p className="mt-1 text-[11px] font-medium leading-snug text-[#57534E] sm:text-sm">
                     Sĩ số tối ưu mỗi ca
                   </p>
                 </div>
-                <div className="pl-4">
-                  <p className="font-display text-xl font-bold text-[#1C1917] sm:text-2xl">
+                <div className="min-w-0 pl-2 sm:pl-4">
+                  <p className="font-display text-base font-bold text-[#1C1917] sm:text-2xl">
                     92% đạt 8+
                   </p>
-                  <p className="mt-1 text-xs font-medium text-[#57534E] sm:text-sm">
+                  <p className="mt-1 text-[11px] font-medium leading-snug text-[#57534E] sm:text-sm">
                     Kết quả THPT & vào 10
                   </p>
                 </div>
@@ -146,8 +146,8 @@ export default async function HomePage() {
             </div>
 
             {/* Khung giới thiệu giáo viên kiểu bìa sách cổ điển (Bookplate) */}
-            <div className="lg:col-span-5">
-              <div className="bookplate-frame rounded-3xl p-7 sm:p-8">
+            <div className="min-w-0 lg:col-span-5">
+              <div className="bookplate-frame rounded-3xl p-5 sm:p-8">
                 <div className="flex items-center gap-4 border-b border-[#EAE0CF] pb-5">
                   <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#B8925A]/60 bg-[#FAF3E6] font-display text-2xl font-bold text-[#8F2D22]">
                     {teacherInitials || "GV"}
@@ -474,7 +474,7 @@ export default async function HomePage() {
           className="scroll-mt-20 border-t border-[#E5DCCB] bg-[#F2EAE0]/65 py-16"
         >
           <div className="mx-auto max-w-4xl px-4 sm:px-6">
-            <div className="bookplate-frame rounded-3xl p-7 sm:p-11">
+            <div className="bookplate-frame rounded-3xl p-5 sm:p-11">
               <div className="max-w-xl">
                 <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#8F2D22]">
                   ✦ Đăng ký học thử & Tư vấn lộ trình

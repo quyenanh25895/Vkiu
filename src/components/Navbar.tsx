@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { auth, signOut } from "@/auth";
 import { getSiteSettings } from "@/lib/site-settings";
+import { MobileNavMenu } from "@/components/MobileNavMenu";
 import {
   BookOpen,
   Gamepad2,
@@ -20,13 +21,13 @@ export async function Navbar() {
       {/* Đường viền chỉ vàng - son cổ điển trên cùng */}
       <div className="h-[3px] w-full bg-gradient-to-r from-[#8F2D22] via-[#B8925A] to-[#244F44]" />
 
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2.5 sm:gap-3 sm:px-6">
-        <Link href="/" className="group flex min-w-0 items-center gap-2.5 sm:gap-3">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6">
+        <Link href="/" className="group flex min-w-0 items-center gap-2 sm:gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#8F2D22] text-[#FFFDF9] shadow-xs ring-1 ring-[#B8925A]/60 transition-transform duration-200 group-hover:scale-[1.03] sm:h-11 sm:w-11">
             <BookOpen className="h-5 w-5" />
           </span>
           <div className="min-w-0 leading-tight">
-            <span className="font-display block max-w-[165px] truncate whitespace-nowrap text-base font-bold tracking-tight text-[#1C1917] sm:max-w-[200px] sm:text-xl xl:max-w-[230px]">
+            <span className="font-display block max-w-[130px] truncate whitespace-nowrap text-base font-bold tracking-tight text-[#1C1917] min-[380px]:max-w-[165px] sm:max-w-[200px] sm:text-xl xl:max-w-[230px]">
               {settings.brandName}
             </span>
             <span className="hidden max-w-[170px] truncate whitespace-nowrap text-[11px] font-medium tracking-wide text-[#57534E] sm:block xl:max-w-[220px]">
@@ -76,19 +77,13 @@ export async function Navbar() {
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <Link
-            href="/#tai-lieu-mien-phi"
-            className="hidden min-h-[40px] shrink-0 items-center whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold text-[#3A332C] hover:bg-[#EFE6D7] md:inline-flex lg:hidden"
-          >
-            Tài liệu
-          </Link>
-          <Link
             href="/choi"
             title="Chơi Game"
             aria-label="Chơi Game"
-            className="inline-flex min-h-[40px] shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-[#B8925A]/60 bg-[#FAF5EA] px-2.5 text-xs font-bold text-[#8F2D22] hover:bg-[#EFE6D7] lg:hidden"
+            className="hidden min-h-[40px] shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-[#B8925A]/60 bg-[#FAF5EA] px-2.5 text-xs font-bold text-[#8F2D22] hover:bg-[#EFE6D7] sm:inline-flex lg:hidden"
           >
             <Gamepad2 className="h-4 w-4 shrink-0" />
-            <span className="hidden sm:inline">Game</span>
+            <span>Game</span>
           </Link>
 
           {user ? (
@@ -100,7 +95,7 @@ export async function Navbar() {
                 className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#244F44] px-2.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1B3D34] sm:px-3.5 sm:text-sm"
               >
                 <GraduationCap className="h-4 w-4 shrink-0" />
-                <span className="hidden min-[400px]:inline">Lớp học</span>
+                <span className="hidden min-[420px]:inline">Lớp học</span>
               </Link>
               {user.role === "TEACHER" && (
                 <Link
@@ -139,6 +134,8 @@ export async function Navbar() {
               <span>Đăng nhập</span>
             </Link>
           )}
+
+          <MobileNavMenu />
         </div>
       </div>
     </header>

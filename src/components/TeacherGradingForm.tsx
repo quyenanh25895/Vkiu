@@ -398,7 +398,7 @@ export function TeacherGradingForm({
                           Bài làm của học sinh:
                         </p>
                         {essayAns.text ? (
-                          <p className="mt-2 whitespace-pre-wrap leading-relaxed text-[#1C1917]">
+                          <p className="mt-2 whitespace-pre-wrap break-words leading-relaxed text-[#1C1917]">
                             {essayAns.text}
                           </p>
                         ) : (

@@ -57,7 +57,7 @@ export function LoginForm() {
           value={identifier}
           onChange={(e) => setIdentifier(e.target.value)}
           placeholder="Ví dụ: hocsinh1 hoặc giaovien"
-          className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D3C5AE] bg-[#FFFDF9] px-3.5 py-2.5 text-sm text-[#1C1917] placeholder:text-[#8C837A] transition-colors focus:border-[#8F2D22] focus:outline-none focus:ring-2 focus:ring-[#8F2D22]/20"
+          className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D3C5AE] bg-[#FFFDF9] px-3.5 py-2.5 text-base text-[#1C1917] placeholder:text-[#8C837A] transition-colors focus:border-[#8F2D22] focus:outline-none focus:ring-2 focus:ring-[#8F2D22]/20 sm:text-sm"
         />
       </div>
 
@@ -73,7 +73,7 @@ export function LoginForm() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="Nhập mật khẩu do giáo viên cấp"
-          className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D3C5AE] bg-[#FFFDF9] px-3.5 py-2.5 text-sm text-[#1C1917] placeholder:text-[#8C837A] transition-colors focus:border-[#8F2D22] focus:outline-none focus:ring-2 focus:ring-[#8F2D22]/20"
+          className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D3C5AE] bg-[#FFFDF9] px-3.5 py-2.5 text-base text-[#1C1917] placeholder:text-[#8C837A] transition-colors focus:border-[#8F2D22] focus:outline-none focus:ring-2 focus:ring-[#8F2D22]/20 sm:text-sm"
         />
       </div>
 

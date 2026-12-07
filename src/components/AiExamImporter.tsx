@@ -219,11 +219,11 @@ export function AiExamImporter({
           )}
         </div>
 
-        <div className="inline-flex rounded-xl border border-[#D8CEC0] bg-white p-1 text-xs font-semibold">
+        <div className="grid w-full grid-cols-1 gap-1 rounded-xl border border-[#D8CEC0] bg-white p-1 text-xs font-semibold sm:inline-flex sm:w-auto">
           <button
             type="button"
             onClick={() => setMode("local")}
-            className={`rounded-lg px-2.5 py-1 transition-colors ${
+            className={`rounded-lg px-2.5 py-1.5 text-center transition-colors sm:py-1 ${
               mode === "local"
                 ? "bg-[#2F5D50] text-white"
                 : "text-[#544C44] hover:text-[#1F2421]"
@@ -234,7 +234,7 @@ export function AiExamImporter({
           <button
             type="button"
             onClick={() => setMode("ai")}
-            className={`rounded-lg px-2.5 py-1 transition-colors ${
+            className={`rounded-lg px-2.5 py-1.5 text-center transition-colors sm:py-1 ${
               mode === "ai"
                 ? "bg-[#9B3B2E] text-white"
                 : "text-[#544C44] hover:text-[#1F2421]"

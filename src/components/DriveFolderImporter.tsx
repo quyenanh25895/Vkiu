@@ -323,7 +323,7 @@ export function DriveFolderImporter({
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-[#EFE8DD]">
-            <table className="w-full text-left text-xs">
+            <table className="w-full min-w-[640px] text-left text-xs">
               <thead className="bg-[#FAF7F2] text-[#6B635B] uppercase">
                 <tr>
                   <th className="p-2.5">Chọn</th>

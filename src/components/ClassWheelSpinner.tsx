@@ -624,7 +624,7 @@ export function ClassWheelSpinner({
       </div>
 
       {/* Cột phải: Cấu hình lớp & danh sách học sinh */}
-      <div className="space-y-4">
+      <div className="min-w-0 space-y-4">
         <div className="editorial-card rounded-2xl p-5">
           <h3 className="font-display flex items-center gap-2 text-base font-bold text-[#1C1917]">
             <Users className="h-4 w-4 text-[#8F2D22]" />
@@ -690,7 +690,7 @@ export function ClassWheelSpinner({
                       setCalledEntries([]);
                       resetRound();
                     }}
-                    className="mt-1.5 w-full rounded-xl border border-[#D8CCB8] bg-[#FFFDF9] px-3 py-2.5 text-sm text-[#1C1917] focus:border-[#8F2D22] focus:outline-none disabled:opacity-55"
+                    className="mt-1.5 w-full min-w-0 rounded-xl border border-[#D8CCB8] bg-[#FFFDF9] px-3 py-2.5 text-sm text-[#1C1917] focus:border-[#8F2D22] focus:outline-none disabled:opacity-55"
                   >
                     {classes.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -763,7 +763,7 @@ export function ClassWheelSpinner({
                 setRevealAnswer(false);
                 setCountdown(null);
               }}
-              className="mt-3 w-full rounded-xl border border-[#D8CCB8] bg-[#FFFDF9] px-3 py-2.5 text-sm text-[#1C1917] focus:border-[#244F44] focus:outline-none"
+              className="mt-3 w-full min-w-0 rounded-xl border border-[#D8CCB8] bg-[#FFFDF9] px-3 py-2.5 text-sm text-[#1C1917] focus:border-[#244F44] focus:outline-none"
             >
               <option value="">— Không gắn câu hỏi —</option>
               {quizzes.map((q) => (

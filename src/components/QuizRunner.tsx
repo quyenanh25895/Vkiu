@@ -214,7 +214,11 @@ export function QuizRunner({
   );
   const [starting, setStarting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "offline">("idle");
+  const [isOffline, setIsOffline] = useState(false);
+  const [restoredDraftNotice, setRestoredDraftNotice] = useState(false);
+  const [tabSwitchCount, setTabSwitchCount] = useState(0);
+  const [tabBannerDismissed, setTabBannerDismissed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [questionWarnings, setQuestionWarnings] = useState<Record<string, string>>({});
   const [result, setResult] = useState<GradedResult | null>(null);
@@ -222,6 +226,8 @@ export function QuizRunner({
   const [uploadingQId, setUploadingQId] = useState<string | null>(null);
 
   const autoSubmittedRef = useRef(false);
+  const restoredAttemptIdRef = useRef<string | null>(null);
+  const filePickerOpenedAtRef = useRef<number>(0);
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const answersRef = useRef(answers);
   answersRef.current = answers;
@@ -229,6 +235,41 @@ export function QuizRunner({
   const started = attemptId !== null;
   const essayCount = questions.filter((q) => q.questionType === "ESSAY").length;
   const mcqCount = questions.filter((q) => q.questionType === "MCQ").length;
+
+  const persistLightDraft = useCallback(
+    (
+      currentAttemptId: string,
+      next: Record<string, AnswerValue>,
+      unsynced = true
+    ) => {
+      try {
+        const light: Record<string, AnswerValue> = {};
+        for (const [k, v] of Object.entries(next)) {
+          if (typeof v === "string") {
+            light[k] = v;
+          } else {
+            light[k] = {
+              text: v.text,
+              fileUrl: v.fileUrl,
+              fileName: v.fileName,
+            };
+          }
+        }
+        localStorage.setItem(
+          storageKey,
+          JSON.stringify({
+            attemptId: currentAttemptId,
+            answers: light,
+            unsynced,
+            updatedAt: Date.now(),
+          })
+        );
+      } catch {
+        // ignore quota
+      }
+    },
+    [storageKey]
+  );
 
   const scheduleServerAutosave = useCallback(
     (currentAttemptId: string, nextAnswers: Record<string, AnswerValue>) => {
@@ -258,15 +299,16 @@ export function QuizRunner({
           });
           if (res.ok) {
             setSaveState("saved");
+            persistLightDraft(currentAttemptId, nextAnswers, false);
           } else {
             setSaveState("idle");
           }
         } catch {
-          setSaveState("idle");
+          setSaveState("offline");
         }
       }, 2500);
     },
-    [quizId]
+    [persistLightDraft, quizId]
   );
 
   useEffect(() => {
@@ -274,6 +316,128 @@ export function QuizRunner({
       if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
     };
   }, []);
+
+  // Khôi phục bài làm tạm lưu trong localStorage (nếu học sinh rớt mạng/F5 trước khi autosave kịp gửi lên server)
+  useEffect(() => {
+    if (!attemptId || result) return;
+    if (restoredAttemptIdRef.current === attemptId) return;
+    restoredAttemptIdRef.current = attemptId;
+
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as {
+        attemptId?: unknown;
+        unsynced?: unknown;
+        answers?: Record<string, AnswerValue>;
+      };
+      if (parsed?.attemptId !== attemptId || !parsed.answers || typeof parsed.answers !== "object") {
+        return;
+      }
+
+      const isUnsyncedLocal = parsed.unsynced === true;
+      const validQIds = new Set(questions.map((q) => q.id));
+      const base = answersRef.current;
+      const merged: Record<string, AnswerValue> = { ...base };
+      let changed = false;
+
+      for (const [qId, localVal] of Object.entries(parsed.answers)) {
+        if (!validQIds.has(qId) || !localVal) continue;
+        const serverVal = base[qId];
+
+        if (typeof localVal === "string") {
+          if (
+            ["A", "B", "C", "D"].includes(localVal) &&
+            (typeof serverVal !== "string" ||
+              (isUnsyncedLocal && serverVal !== localVal))
+          ) {
+            merged[qId] = localVal;
+            changed = true;
+          }
+        } else if (typeof localVal === "object") {
+          const serverEssay: EssayAnswer =
+            typeof serverVal === "object" && serverVal !== null ? serverVal : {};
+          const localText = typeof localVal.text === "string" ? localVal.text : "";
+          const serverText = typeof serverEssay.text === "string" ? serverEssay.text : "";
+          const localFileUrl = typeof localVal.fileUrl === "string" ? localVal.fileUrl : "";
+          const serverFileUrl = typeof serverEssay.fileUrl === "string" ? serverEssay.fileUrl : "";
+
+          const shouldTakeText =
+            localText.trim().length > serverText.trim().length ||
+            (isUnsyncedLocal && localText.trim().length > 0 && localText !== serverText);
+          const shouldTakeUrl =
+            localFileUrl.trim().length > 0 &&
+            (serverFileUrl.trim().length === 0 ||
+              (isUnsyncedLocal && localFileUrl !== serverFileUrl));
+
+          if (shouldTakeText || shouldTakeUrl) {
+            merged[qId] = {
+              ...serverEssay,
+              ...(shouldTakeText ? { text: localText } : {}),
+              ...(shouldTakeUrl
+                ? {
+                    fileUrl: localFileUrl,
+                    fileName:
+                      typeof localVal.fileName === "string"
+                        ? localVal.fileName
+                        : serverEssay.fileName,
+                  }
+                : {}),
+            };
+            changed = true;
+          }
+        }
+      }
+
+      if (changed) {
+        setAnswers(merged);
+        setRestoredDraftNotice(true);
+        scheduleServerAutosave(attemptId, merged);
+      }
+    } catch {
+      // Bỏ qua nếu dữ liệu localStorage bị hỏng
+    }
+  }, [attemptId, questions, result, scheduleServerAutosave, storageKey]);
+
+  // Theo dõi trạng thái mạng & tự đồng bộ lại bài làm ngay khi có mạng trở lại
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setIsOffline(!navigator.onLine);
+
+    const handleOffline = () => {
+      setIsOffline(true);
+      setSaveState("offline");
+    };
+    const handleOnline = () => {
+      setIsOffline(false);
+      if (attemptId && !result) {
+        scheduleServerAutosave(attemptId, answersRef.current);
+      }
+    };
+
+    window.addEventListener("offline", handleOffline);
+    window.addEventListener("online", handleOnline);
+    return () => {
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("online", handleOnline);
+    };
+  }, [attemptId, result, scheduleServerAutosave]);
+
+  // Ghi nhận số lần rời tab làm bài (bỏ qua khi học sinh vừa mở Camera / chọn ảnh tự luận trên điện thoại)
+  useEffect(() => {
+    if (!started || result) return;
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        if (Date.now() - filePickerOpenedAtRef.current < 90_000) {
+          return;
+        }
+        setTabSwitchCount((c) => c + 1);
+        setTabBannerDismissed(false);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+  }, [started, result]);
 
   // Cảnh báo nếu học sinh lỡ tay đóng tab/F5 khi đang làm bài
   useEffect(() => {
@@ -326,6 +490,10 @@ export function QuizRunner({
         }
         setResult(data);
         setAttemptId(null);
+        setTabSwitchCount(0);
+        setTabBannerDismissed(false);
+        setRestoredDraftNotice(false);
+        setQuestionWarnings({});
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
     } catch {
@@ -369,31 +537,15 @@ export function QuizRunner({
         setAnswers(data.answers ?? {});
         setRemainingSeconds(data.remainingSeconds ?? totalSeconds);
         setSaveState("idle");
+        setTabSwitchCount(0);
+        setTabBannerDismissed(false);
+        setRestoredDraftNotice(false);
+        setQuestionWarnings({});
       }
     } catch {
       setError("Lỗi kết nối máy chủ. Vui lòng thử lại.");
     } finally {
       setStarting(false);
-    }
-  }
-
-  function persistLightDraft(currentAttemptId: string, next: Record<string, AnswerValue>) {
-    try {
-      const light: Record<string, AnswerValue> = {};
-      for (const [k, v] of Object.entries(next)) {
-        if (typeof v === "string") {
-          light[k] = v;
-        } else {
-          light[k] = {
-            text: v.text,
-            fileUrl: v.fileUrl,
-            fileName: v.fileName,
-          };
-        }
-      }
-      localStorage.setItem(storageKey, JSON.stringify({ attemptId: currentAttemptId, answers: light }));
-    } catch {
-      // ignore quota
     }
   }
 
@@ -620,7 +772,7 @@ export function QuizRunner({
             </div>
           ) : (
             <>
-              <p className="font-display mt-2 text-5xl font-bold text-[#8F2D22]">
+              <p className="font-display mt-2 text-3xl font-bold text-[#8F2D22] sm:text-5xl">
                 {formatScore(result.score)} / {scaleMax} điểm
               </p>
               <p className="mt-1 text-sm text-[#44403C]">
@@ -679,7 +831,7 @@ export function QuizRunner({
                 key={q.id}
                 className="editorial-card rounded-2xl p-5 sm:p-6"
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="rounded-md border border-[#E5DCCB] bg-[#F7F1E5] px-2.5 py-1 text-xs font-bold text-[#8F2D22]">
                       Câu {idx + 1}
@@ -749,7 +901,7 @@ export function QuizRunner({
                       Bài làm đã nộp của bạn:
                     </p>
                     {rev?.essayAnswer?.text ? (
-                      <p className="whitespace-pre-wrap leading-relaxed text-[#1C1917]">
+                      <p className="whitespace-pre-wrap break-words leading-relaxed text-[#1C1917]">
                         {rev.essayAnswer.text}
                       </p>
                     ) : (
@@ -818,7 +970,7 @@ export function QuizRunner({
   // Màn hình chờ trước khi bắt đầu
   if (!started) {
     return (
-      <div className="bookplate-frame rounded-3xl p-7 text-center sm:p-11">
+      <div className="bookplate-frame rounded-3xl p-5 text-center sm:p-11">
         <span className="mx-auto flex h-13 w-13 items-center justify-center rounded-2xl bg-[#8F2D22] text-[#FFFDF9] shadow-sm ring-1 ring-[#B8925A]/50">
           <Clock className="h-6 w-6" aria-hidden="true" />
         </span>
@@ -874,16 +1026,16 @@ export function QuizRunner({
   return (
     <div className="space-y-5">
       {/* Thanh đếm ngược cố định */}
-      <div className="sticky top-[68px] z-30 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D3C5AE] bg-[#FFFDF9]/95 px-4 py-3 shadow-sm backdrop-blur-md">
-        <div className="flex items-center gap-2">
+      <div className="sticky top-[64px] z-30 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#D3C5AE] bg-[#FFFDF9]/95 px-3 py-2.5 shadow-sm backdrop-blur-md sm:top-[68px] sm:gap-3 sm:px-4 sm:py-3">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <Clock
-            className={`h-5 w-5 ${
+            className={`h-4 w-4 sm:h-5 sm:w-5 ${
               remainingSeconds <= 60 ? "animate-pulse text-red-600" : "text-[#8F2D22]"
             }`}
             aria-hidden="true"
           />
           <span
-            className={`font-mono text-lg font-bold tracking-tight ${
+            className={`font-mono text-base font-bold tracking-tight sm:text-lg ${
               remainingSeconds <= 60 ? "text-red-600" : "text-[#1C1917]"
             }`}
           >
@@ -891,18 +1043,31 @@ export function QuizRunner({
           </span>
         </div>
 
-        <div className="flex items-center gap-3 text-xs font-semibold text-[#57534E]">
-          <span>
-            Đã làm: <strong className="text-[#244F44]">{answeredCount}</strong>/{questions.length}
+        <div className="flex min-w-0 items-center gap-2 text-xs font-semibold text-[#57534E] sm:gap-3">
+          <span className="whitespace-nowrap">
+            <span className="hidden min-[380px]:inline">Đã làm: </span>
+            <strong className="text-[#244F44]">{answeredCount}</strong>/{questions.length}
           </span>
-          {saveState === "saving" && (
+          {isOffline || saveState === "offline" ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+              <span>{isOffline ? "Mất mạng" : "Chưa đồng bộ"} — Đã lưu tạm</span>
+              {!isOffline && attemptId && (
+                <button
+                  type="button"
+                  onClick={() => scheduleServerAutosave(attemptId, answersRef.current)}
+                  className="underline hover:text-[#8F2D22]"
+                >
+                  Thử lưu lại
+                </button>
+              )}
+            </span>
+          ) : saveState === "saving" ? (
             <span className="hidden text-[#78716C] sm:inline">Đang lưu nháp...</span>
-          )}
-          {saveState === "saved" && (
+          ) : saveState === "saved" ? (
             <span className="hidden items-center gap-1 text-[#244F44] sm:inline-flex">
               <Cloud className="h-3.5 w-3.5" aria-hidden="true" /> Đã lưu
             </span>
-          )}
+          ) : null}
         </div>
 
         <button
@@ -915,6 +1080,45 @@ export function QuizRunner({
           {submitting ? "Đang nộp..." : "Nộp bài"}
         </button>
       </div>
+
+      {restoredDraftNotice && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-900"
+        >
+          <span>
+            Đã tự động khôi phục nội dung làm bài tạm lưu trên máy của bạn và đang đồng bộ lại lên hệ thống.
+          </span>
+          <button
+            type="button"
+            onClick={() => setRestoredDraftNotice(false)}
+            className="shrink-0 font-bold text-emerald-800 hover:underline"
+          >
+            Đã hiểu
+          </button>
+        </div>
+      )}
+
+      {tabSwitchCount > 0 && !tabBannerDismissed && (
+        <div
+          role="status"
+          className="flex items-start justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-xs font-medium text-amber-900"
+        >
+          <div className="flex items-start gap-2">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+            <span>
+              Lưu ý: Bạn vừa rời khỏi màn hình làm bài ({tabSwitchCount} lần). Hãy giữ nguyên trang này để tránh gián đoạn kết nối và giữ tính trung thực khi làm bài.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setTabBannerDismissed(true)}
+            className="shrink-0 font-bold text-amber-800 hover:underline"
+          >
+            Ẩn
+          </button>
+        </div>
+      )}
 
       {error && (
         <div
@@ -957,12 +1161,12 @@ export function QuizRunner({
             key={gIdx}
             className={`space-y-4 ${
               group.sectionTitle || group.sectionPassage
-                ? "editorial-card rounded-3xl border-[#D3C5AE] p-4 sm:p-6"
+                ? "editorial-card rounded-3xl border-[#D3C5AE] p-3 sm:p-6"
                 : ""
             }`}
           >
             {(group.sectionTitle || group.sectionPassage) && (
-              <div className="rounded-2xl border border-[#E5DCCB] border-l-4 border-l-[#8F2D22] bg-[#FAF4E8] p-4 sm:p-5">
+              <div className="rounded-2xl border border-[#E5DCCB] border-l-4 border-l-[#8F2D22] bg-[#FAF4E8] p-3.5 sm:p-5">
                 {group.sectionTitle && (
                   <h2 className="font-display flex items-center gap-2 text-xl font-bold text-[#8F2D22]">
                     <BookOpenText className="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -989,7 +1193,7 @@ export function QuizRunner({
                 <section
                   key={q.id}
                   id={`cau-${globalIndex + 1}`}
-                  className="editorial-card rounded-2xl p-5 sm:p-6"
+                  className="editorial-card rounded-2xl p-3.5 sm:p-6"
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-md border border-[#E5DCCB] bg-[#F7F1E5] px-2.5 py-1 text-xs font-bold text-[#8F2D22]">
@@ -1053,7 +1257,7 @@ export function QuizRunner({
                             >
                               {opt.key}
                             </span>
-                            <span className="pt-0.5 leading-snug">{opt.text}</span>
+                            <span className="min-w-0 break-words pt-0.5 leading-snug">{opt.text}</span>
                           </button>
                         );
                       })}
@@ -1075,11 +1279,11 @@ export function QuizRunner({
                           value={essayVal.text ?? ""}
                           onChange={(e) => updateEssayField(q.id, { text: e.target.value })}
                           placeholder="Nhập câu trả lời của bạn tại đây..."
-                          className="mt-1.5 w-full rounded-xl border border-[#D3C5AE] bg-[#FAF6EE] p-3.5 text-sm leading-relaxed text-[#1C1917] placeholder:text-[#8C837A] transition-colors focus:border-[#8F2D22] focus:bg-[#FFFDF9] focus:outline-none"
+                          className="mt-1.5 w-full rounded-xl border border-[#D3C5AE] bg-[#FAF6EE] p-3.5 text-base leading-relaxed text-[#1C1917] placeholder:text-[#8C837A] transition-colors focus:border-[#8F2D22] focus:bg-[#FFFDF9] focus:outline-none sm:text-sm"
                         />
                       </div>
 
-                      <div className="space-y-2.5 rounded-xl border border-dashed border-[#D3C5AE] bg-[#F7F1E5]/80 p-3.5">
+                      <div className="space-y-2.5 rounded-xl border border-dashed border-[#D3C5AE] bg-[#F7F1E5]/80 p-3 sm:p-3.5">
                         <p className="text-xs font-semibold text-[#44403C]">
                           Hoặc nộp bài viết tay / file đáp án (chọn được nhiều ảnh — tối đa 6 trang/câu và nhiều file PDF — tối đa 4 file/câu):
                         </p>
@@ -1103,6 +1307,9 @@ export function QuizRunner({
                               accept="image/*,.pdf"
                               multiple
                               disabled={uploadingQId !== null}
+                              onClick={() => {
+                                filePickerOpenedAtRef.current = Date.now();
+                              }}
                               onChange={(e) =>
                                 void handleEssayFileChange(
                                   q.id,
@@ -1123,7 +1330,7 @@ export function QuizRunner({
                                 updateEssayField(q.id, { fileUrl: e.target.value })
                               }
                               placeholder="Hoặc dán link Google Drive / Docs bài làm..."
-                              className="min-h-[42px] w-full rounded-xl border border-[#D3C5AE] bg-[#FFFDF9] py-2 pl-8 pr-3 text-xs text-[#1C1917] focus:border-[#244F44] focus:outline-none"
+                              className="min-h-[42px] w-full rounded-xl border border-[#D3C5AE] bg-[#FFFDF9] py-2 pl-8 pr-3 text-base text-[#1C1917] focus:border-[#244F44] focus:outline-none sm:text-xs"
                             />
                           </div>
                         </div>
@@ -1145,7 +1352,7 @@ export function QuizRunner({
                                 key={`${pdfItem.name}-${pdfIdx}`}
                                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#244F44]/25 bg-[#EAF2EF] px-3 py-2 text-xs text-[#244F44]"
                               >
-                                <span className="font-semibold">
+                                <span className="min-w-0 break-all font-semibold">
                                   📄 PDF {essayPdfs.length > 1 ? `${pdfIdx + 1}/${essayPdfs.length}` : ""}:{" "}
                                   {pdfItem.name} (sẽ gộp chung vào 1 file PDF khi nộp bài)
                                 </span>
@@ -1177,10 +1384,12 @@ export function QuizRunner({
                               href={essayVal.fileUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 font-semibold hover:underline"
+                              className="inline-flex min-w-0 items-center gap-1.5 break-all font-semibold hover:underline"
                             >
-                              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                              Đã đính kèm: {essayVal.fileName || "File bài làm trên Google Drive"}
+                              <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              <span className="break-all">
+                                Đã đính kèm: {essayVal.fileName || "File bài làm trên Google Drive"}
+                              </span>
                             </a>
                             <button
                               type="button"

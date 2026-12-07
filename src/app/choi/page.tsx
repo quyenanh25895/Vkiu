@@ -201,7 +201,7 @@ export default async function PlayLobbyPage({
                   <Link
                     key={g || "all"}
                     href={g ? `/choi?grade=${g}` : "/choi"}
-                    className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                    className={`inline-flex min-h-[38px] items-center rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                       isSelected
                         ? "bg-[#8F2D22] text-white"
                         : "border border-[#E2D7C5] bg-[#FAF6EE] text-[#4A433C] hover:border-[#8F2D22]/40 hover:text-[#8F2D22]"

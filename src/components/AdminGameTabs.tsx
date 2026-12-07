@@ -39,7 +39,7 @@ export function AdminGameTabs({
   return (
     <nav
       aria-label="Chuyển mục Đấu trường Game"
-      className="flex flex-wrap gap-2 rounded-2xl border border-[#E5DCCB] bg-[#FAF6EE] p-1.5"
+      className="flex flex-nowrap gap-1.5 overflow-x-auto rounded-2xl border border-[#E5DCCB] bg-[#FAF6EE] p-1.5 sm:flex-wrap sm:gap-2"
     >
       {tabs.map((tab) => {
         const Icon = tab.icon;
@@ -49,7 +49,7 @@ export function AdminGameTabs({
             key={tab.key}
             href={tab.href}
             aria-current={isActive ? "page" : undefined}
-            className={`inline-flex min-h-[42px] items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+            className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold transition-colors sm:min-h-[42px] sm:gap-2 sm:px-4 sm:text-sm ${
               isActive
                 ? "bg-[#8F2D22] text-white shadow-xs"
                 : "text-[#3A332C] hover:bg-[#EFE6D7] hover:text-[#8F2D22]"

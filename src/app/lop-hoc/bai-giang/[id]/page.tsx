@@ -78,7 +78,7 @@ export default async function LessonDetailPage({
         </Link>
 
         <div className="mt-4 grid gap-6 lg:grid-cols-12">
-          <div className="space-y-6 lg:col-span-8">
+          <div className="min-w-0 space-y-6 lg:col-span-8">
             <div className="overflow-hidden rounded-2xl border border-[#E8E1D5] bg-white shadow-xs">
               {embedUrl ? (
                 <div className="aspect-video w-full bg-[#1F2421]">
@@ -157,7 +157,7 @@ export default async function LessonDetailPage({
             )}
           </div>
 
-          <aside className="space-y-6 lg:col-span-4">
+          <aside className="min-w-0 space-y-6 lg:col-span-4">
             <section className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs">
               <h2 className="font-literary flex items-center gap-2 text-base font-bold text-[#1F2421]">
                 <FileDown className="h-4 w-4 text-[#9B3B2E]" />

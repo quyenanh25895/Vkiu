@@ -8,6 +8,7 @@ export function ConsultationForm() {
   const [phone, setPhone] = useState("");
   const [grade, setGrade] = useState("Lớp 12 — Ôn thi THPT");
   const [note, setNote] = useState("");
+  const [hpFaxCode, setHpFaxCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -21,7 +22,7 @@ export function ConsultationForm() {
       const res = await fetch("/api/consultations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, phone, grade, note }),
+        body: JSON.stringify({ name, phone, grade, note, hpFaxCode }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -65,6 +66,18 @@ export function ConsultationForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="sr-only" aria-hidden="true">
+        <label htmlFor="consult-hp-fax">Mã nội bộ</label>
+        <input
+          id="consult-hp-fax"
+          name="hp_fax_code"
+          type="text"
+          tabIndex={-1}
+          autoComplete="new-password"
+          value={hpFaxCode}
+          onChange={(e) => setHpFaxCode(e.target.value)}
+        />
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor="consult-name" className="block text-sm font-medium text-[#2C2824]">
@@ -78,7 +91,7 @@ export function ConsultationForm() {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Ví dụ: Nguyễn Minh Quân"
-            className="mt-1.5 w-full rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2.5 text-sm text-[#1F2421] placeholder:text-[#9A9188] focus:border-[#9B3B2E] focus:outline-none focus:ring-2 focus:ring-[#9B3B2E]/20"
+            className="mt-1.5 w-full rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2.5 text-base text-[#1F2421] placeholder:text-[#9A9188] focus:border-[#9B3B2E] focus:outline-none focus:ring-2 focus:ring-[#9B3B2E]/20 sm:text-sm"
           />
         </div>
 
@@ -94,7 +107,7 @@ export function ConsultationForm() {
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="09xx xxx xxx"
-            className="mt-1.5 w-full rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2.5 text-sm text-[#1F2421] placeholder:text-[#9A9188] focus:border-[#9B3B2E] focus:outline-none focus:ring-2 focus:ring-[#9B3B2E]/20"
+            className="mt-1.5 w-full rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2.5 text-base text-[#1F2421] placeholder:text-[#9A9188] focus:border-[#9B3B2E] focus:outline-none focus:ring-2 focus:ring-[#9B3B2E]/20 sm:text-sm"
           />
         </div>
       </div>
@@ -107,7 +120,7 @@ export function ConsultationForm() {
           id="consult-grade"
           value={grade}
           onChange={(e) => setGrade(e.target.value)}
-          className="mt-1.5 w-full rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2.5 text-sm text-[#1F2421] focus:border-[#9B3B2E] focus:outline-none focus:ring-2 focus:ring-[#9B3B2E]/20"
+          className="mt-1.5 w-full rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2.5 text-base text-[#1F2421] focus:border-[#9B3B2E] focus:outline-none focus:ring-2 focus:ring-[#9B3B2E]/20 sm:text-sm"
         >
           <option value="Lớp 12 — Ôn thi THPT">Lớp 12 — Ôn thi THPT Quốc gia</option>
           <option value="Lớp 9 — Luyện thi vào 10">Lớp 9 — Luyện thi vào lớp 10</option>

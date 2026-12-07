@@ -16,7 +16,7 @@ export default async function LoginPage() {
       <Navbar />
 
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-12 sm:py-16">
-        <div className="bookplate-frame rounded-3xl p-7 sm:p-9">
+        <div className="bookplate-frame rounded-3xl p-5 sm:p-9">
           <div className="text-center">
             <span className="mx-auto flex h-13 w-13 items-center justify-center rounded-2xl bg-[#8F2D22] text-[#FFFDF9] shadow-sm ring-1 ring-[#B8925A]/50">
               <BookOpen className="h-6 w-6" aria-hidden="true" />

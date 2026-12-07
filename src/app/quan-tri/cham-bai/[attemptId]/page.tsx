@@ -189,7 +189,7 @@ export default async function TeacherGradeAttemptPage({
                 <iframe
                   src={getDrivePreviewUrl(pdfDriveId)}
                   title="Xem trước bài làm tổng hợp PDF"
-                  className="h-[540px] w-full rounded-xl border border-[#D8CEC0] bg-[#FAF7F2]"
+                  className="h-80 w-full rounded-xl border border-[#D8CEC0] bg-[#FAF7F2] sm:h-[540px]"
                 />
               )}
             </section>

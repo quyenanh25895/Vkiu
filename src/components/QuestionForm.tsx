@@ -20,29 +20,29 @@ export function QuestionForm({
           Soạn câu hỏi mới
         </h2>
 
-        <div className="inline-flex rounded-xl border border-[#E4DBCE] bg-[#FAF7F2] p-1 text-xs font-semibold">
+        <div className="grid w-full grid-cols-1 gap-1 rounded-xl border border-[#E4DBCE] bg-[#FAF7F2] p-1 text-xs font-semibold min-[380px]:grid-cols-2 sm:inline-flex sm:w-auto">
           <button
             type="button"
             onClick={() => setQuestionType("ESSAY")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors ${
               questionType === "ESSAY"
                 ? "bg-[#9B3B2E] text-white"
                 : "text-[#544C44] hover:text-[#1F2421]"
             }`}
           >
-            <FileText className="h-3.5 w-3.5" />
+            <FileText className="h-3.5 w-3.5 shrink-0" />
             Tự luận / Đọc hiểu
           </button>
           <button
             type="button"
             onClick={() => setQuestionType("MCQ")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors ${
               questionType === "MCQ"
                 ? "bg-[#2F5D50] text-white"
                 : "text-[#544C44] hover:text-[#1F2421]"
             }`}
           >
-            <ListChecks className="h-3.5 w-3.5" />
+            <ListChecks className="h-3.5 w-3.5 shrink-0" />
             Trắc nghiệm (A-D)
           </button>
         </div>

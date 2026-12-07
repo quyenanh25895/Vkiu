@@ -59,7 +59,7 @@ export function PinEntryForm() {
           }}
           placeholder="000000"
           maxLength={6}
-          className="font-display mt-2 w-full rounded-2xl border-2 border-[#D8CCB8] bg-[#FFFDF9] px-4 py-4 text-center text-3xl font-extrabold tracking-[0.3em] text-[#1C1917] tabular-nums placeholder:text-[#D5C9B6] focus:border-[#8F2D22] focus:outline-none sm:text-4xl"
+          className="font-display mt-2 w-full rounded-2xl border-2 border-[#D8CCB8] bg-[#FFFDF9] py-4 pl-[calc(1rem+0.25em)] pr-4 text-center text-3xl font-extrabold tracking-[0.25em] text-[#1C1917] tabular-nums placeholder:text-[#D5C9B6] focus:border-[#8F2D22] focus:outline-none sm:pl-[calc(1rem+0.3em)] sm:text-4xl sm:tracking-[0.3em]"
         />
       </div>
 

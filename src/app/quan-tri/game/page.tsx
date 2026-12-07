@@ -232,9 +232,11 @@ export default async function AdminGamePage({
 
           {/* Hàng trên: AI tạo nhanh + Mở phòng từ đề có sẵn */}
           <div className="grid gap-6 xl:grid-cols-2">
-            <AiGameGenerator />
+            <div className="min-w-0">
+              <AiGameGenerator />
+            </div>
 
-            <div className="editorial-card rounded-2xl p-5 sm:p-6">
+            <div className="editorial-card min-w-0 rounded-2xl p-5 sm:p-6">
               <div className="flex items-start gap-3">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#244F44] text-white shadow-xs">
                   <PlusCircle className="h-5 w-5" />

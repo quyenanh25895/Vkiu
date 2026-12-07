@@ -41,10 +41,16 @@ body {
     radial-gradient(rgba(184, 146, 90, 0.08) 1px, transparent 0),
     linear-gradient(180deg, #faf6ee 0%, #f6efe2 100%);
   background-size: 28px 28px, 100% 100%;
-  background-attachment: fixed;
+  overflow-x: clip;
   color: var(--ink-primary);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+@media (min-width: 1024px) {
+  body {
+    background-attachment: fixed;
+  }
 }
 
 /* Visible accessible keyboard focus ring (WCAG 2.2) */
@@ -114,6 +120,50 @@ body {
   font-family: var(--font-literary-serif);
   color: #292524;
   line-height: 1.8;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+}
+
+.prose-literary img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+}
+
+.prose-literary pre {
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: 0.75rem;
+  background-color: #f3ece0;
+  padding: 0.75rem 1rem;
+  font-size: 0.85em;
+}
+
+.prose-literary code {
+  overflow-wrap: anywhere;
+}
+
+.prose-literary table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: 1rem 0;
+}
+
+.prose-literary th,
+.prose-literary td {
+  border: 1px solid var(--border-subtle);
+  padding: 0.45rem 0.65rem;
+  text-align: left;
+  font-size: 0.9em;
+}
+
+.prose-literary a {
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .prose-literary h1,

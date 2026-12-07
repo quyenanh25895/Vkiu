@@ -82,7 +82,7 @@ export function EditableQuestionCard({
     return (
       <div className="rounded-2xl border-2 border-[#9B3B2E]/40 bg-[#FFFDF9] p-5 shadow-xs space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-md bg-[#9B3B2E] px-2.5 py-0.5 text-xs font-bold text-white">
               Đang sửa Câu {displayNumber}
             </span>

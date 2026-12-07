@@ -50,14 +50,17 @@ export default async function AdminLayout({
                   {settings.teacherName || teacher.fullName}
                 </p>
               </div>
-              <nav aria-label="Menu quản trị" className="mt-3 flex flex-wrap gap-1.5 lg:flex-col">
+              <nav
+                aria-label="Menu quản trị"
+                className="mt-3 flex flex-nowrap gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0"
+              >
                 {navItems.map((item) => {
                   const Icon = item.icon;
                   return (
                     <Link
                       key={item.href}
                       href={item.href}
-                      className="inline-flex min-h-[44px] items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#3A332C] transition-colors hover:bg-[#F7F1E5] hover:text-[#8F2D22]"
+                      className="inline-flex min-h-[42px] shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-[#ECE3D3] bg-[#FAF6EE]/70 px-3 py-2 text-xs font-semibold text-[#3A332C] transition-colors hover:bg-[#F7F1E5] hover:text-[#8F2D22] lg:min-h-[44px] lg:border-0 lg:bg-transparent lg:px-3.5 lg:py-2.5 lg:text-sm lg:font-medium"
                     >
                       <Icon className="h-4 w-4 shrink-0 text-[#8F2D22]/80" aria-hidden="true" />
                       <span>{item.label}</span>

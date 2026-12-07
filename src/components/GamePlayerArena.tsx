@@ -743,7 +743,7 @@ export function GamePlayerArena({
                     <span className="block text-xs font-bold uppercase tracking-wider text-[#3A332C]">
                       Chọn đội thi đấu của bạn *
                     </span>
-                    <div className="mt-2 grid grid-cols-2 gap-2.5">
+                    <div className="mt-2 grid grid-cols-1 gap-2.5 min-[380px]:grid-cols-2">
                       {teams.map((team) => {
                         const isPicked = selectedTeam === team.name;
                         return (
@@ -780,7 +780,7 @@ export function GamePlayerArena({
                   <span className="block text-xs font-bold uppercase tracking-wider text-[#3A332C]">
                     Chọn biểu tượng đại diện
                   </span>
-                  <div className="mt-2 grid grid-cols-6 gap-2">
+                  <div className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-6">
                     {GAME_AVATARS.map((emoji) => (
                       <button
                         key={emoji}
@@ -943,15 +943,15 @@ export function GamePlayerArena({
 
             {/* Bục vinh danh Top 3 */}
             {top3.length > 0 && (
-              <div className="mt-7 grid grid-cols-3 items-end gap-2.5 sm:gap-4">
+              <div className="mt-7 grid grid-cols-3 items-end gap-1.5 sm:gap-4">
                 {podiumOrder.map((entry, idx) => {
                   const rank = idx === 1 ? 1 : idx === 0 ? 2 : 3;
                   const heightClass =
                     rank === 1
-                      ? "min-h-[156px] border-[#D4A44C] bg-[#FDF6E4]"
+                      ? "min-h-[148px] border-[#D4A44C] bg-[#FDF6E4] sm:min-h-[156px]"
                       : rank === 2
-                        ? "min-h-[132px] border-[#C5BEB2] bg-[#F8F6F1]"
-                        : "min-h-[116px] border-[#CFA181] bg-[#FAF2EA]";
+                        ? "min-h-[126px] border-[#C5BEB2] bg-[#F8F6F1] sm:min-h-[132px]"
+                        : "min-h-[112px] border-[#CFA181] bg-[#FAF2EA] sm:min-h-[116px]";
                   const medal = rank === 1 ? "🥇" : rank === 2 ? "🥈" : "🥉";
 
                   if (!entry) {
@@ -961,14 +961,14 @@ export function GamePlayerArena({
                   return (
                     <div
                       key={entry.id}
-                      className={`flex min-w-0 flex-col items-center justify-end rounded-2xl border-2 p-2.5 text-center sm:p-3 ${heightClass}`}
+                      className={`flex min-w-0 flex-col items-center justify-end rounded-2xl border-2 p-2 text-center sm:p-3 ${heightClass}`}
                     >
-                      <span className="text-2xl sm:text-3xl">{medal}</span>
-                      <span className="mt-1 text-2xl">{entry.avatar}</span>
-                      <p className="mt-1 line-clamp-1 w-full text-xs font-bold text-[#1C1917] sm:text-sm">
+                      <span className="text-xl sm:text-3xl">{medal}</span>
+                      <span className="mt-1 text-xl sm:text-2xl">{entry.avatar}</span>
+                      <p className="mt-1 line-clamp-1 w-full text-[11px] font-bold text-[#1C1917] sm:text-sm">
                         {entry.nickname}
                       </p>
-                      <p className="font-display mt-0.5 text-sm font-extrabold text-[#8F2D22] tabular-nums sm:text-base">
+                      <p className="font-display mt-0.5 text-xs font-extrabold text-[#8F2D22] tabular-nums min-[380px]:text-sm sm:text-base">
                         {entry.score.toLocaleString("vi-VN")}
                       </p>
                     </div>
@@ -1110,16 +1110,16 @@ export function GamePlayerArena({
     <div className="mx-auto max-w-3xl space-y-4">
       {/* Thanh trạng thái HUD */}
       <div className="editorial-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
-        <div className="flex items-center gap-2.5">
-          <span className="text-2xl">{participant.avatar}</span>
-          <div>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="shrink-0 text-2xl">{participant.avatar}</span>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
-              <p className="text-sm font-bold text-[#1C1917]">
+              <p className="max-w-[145px] truncate text-sm font-bold text-[#1C1917] sm:max-w-[240px]">
                 {participant.nickname}
               </p>
               {participant.teamName && (
                 <span
-                  className="rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
+                  className="max-w-[110px] truncate rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
                   style={{
                     backgroundColor:
                       teamColorMap.get(participant.teamName) ?? "#8F2D22",
@@ -1257,7 +1257,7 @@ export function GamePlayerArena({
                 >
                   {opt.key}
                 </span>
-                <span className="pt-1 text-sm font-semibold leading-snug text-[#1C1917] sm:text-base">
+                <span className="min-w-0 break-words pt-1 text-sm font-semibold leading-snug text-[#1C1917] sm:text-base">
                   {opt.text}
                 </span>
               </button>
@@ -1367,7 +1367,7 @@ function LeaderboardCard({
 }) {
   return (
     <div className="editorial-card rounded-3xl p-5 sm:p-6">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-display text-lg font-bold text-[#1C1917]">
           Bảng xếp hạng toàn phòng ({leaderboard.length})
         </h2>
@@ -1375,7 +1375,7 @@ function LeaderboardCard({
           type="button"
           onClick={onRefresh}
           disabled={refreshing}
-          className="inline-flex items-center gap-1 rounded-lg border border-[#D8CCB8] bg-[#FFFDF9] px-2.5 py-1.5 text-xs font-semibold text-[#3A332C] hover:bg-[#F7F1E5]"
+          className="inline-flex min-h-[36px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#D8CCB8] bg-[#FFFDF9] px-2.5 py-1.5 text-xs font-semibold text-[#3A332C] hover:bg-[#F7F1E5]"
         >
           <RefreshCw
             className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
@@ -1419,7 +1419,7 @@ function LeaderboardCard({
                       </p>
                       {row.teamName && (
                         <span
-                          className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
+                          className="max-w-[96px] shrink-0 truncate rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
                           style={{
                             backgroundColor:
                               teamColorMap.get(row.teamName) ?? "#8F2D22",

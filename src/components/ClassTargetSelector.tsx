@@ -147,8 +147,8 @@ export function ClassTargetSelector({
   }
 
   const selectCls = compact
-    ? "w-full rounded-lg border border-[#D8CEC0] bg-white px-2.5 py-1.5 text-xs"
-    : "w-full rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm font-medium text-[#1F2421]";
+    ? "w-full min-w-0 rounded-lg border border-[#D8CEC0] bg-white px-2.5 py-1.5 text-xs"
+    : "w-full min-w-0 rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm font-medium text-[#1F2421]";
 
   const gridCols = courses
     ? "grid gap-2.5 sm:grid-cols-3"
@@ -156,7 +156,7 @@ export function ClassTargetSelector({
 
   return (
     <div className={gridCols}>
-      <div>
+      <div className="min-w-0">
         {!compact && (
           <label className="mb-1 block text-xs font-semibold text-[#544C44]">
             1. Khối lớp
@@ -177,7 +177,7 @@ export function ClassTargetSelector({
         </select>
       </div>
 
-      <div>
+      <div className="min-w-0">
         {!compact && (
           <label className="mb-1 block text-xs font-semibold text-[#544C44]">
             2. Mã lớp cụ thể
@@ -201,7 +201,7 @@ export function ClassTargetSelector({
       </div>
 
       {courses && (
-        <div>
+        <div className="min-w-0">
           {!compact && (
             <label className="mb-1 block text-xs font-semibold text-[#544C44]">
               3. Chuyên đề {grade ? `(Khối ${grade})` : ""}
