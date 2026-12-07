@@ -2,7 +2,14 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getActiveApiUser } from "@/lib/auth-guard";
-import { generateWithGeminiFallback } from "@/lib/gemini";
+import {
+  coerceGeminiText,
+  extractJsonFromGeminiText,
+  GeminiApiError,
+  generateWithGeminiFallback,
+  getGeminiErrorHttpStatus,
+  normalizeGeminiOptionLetter,
+} from "@/lib/gemini";
 import { generateUniquePinCode, normalizeTeamNames } from "@/lib/game";
 
 export const maxDuration = 60;
@@ -22,18 +29,33 @@ const requestSchema = z.object({
 });
 
 const aiQuestionSchema = z.object({
-  contentMarkdown: z.string().trim().min(5),
-  optionA: z.string().trim().min(1),
-  optionB: z.string().trim().min(1),
-  optionC: z.string().trim().min(1),
-  optionD: z.string().trim().min(1),
-  correctOption: z.string().trim().transform((v) => v.toUpperCase()).pipe(z.enum(["A", "B", "C", "D"])),
-  explanationMarkdown: z.string().trim().optional().default(""),
+  contentMarkdown: z.preprocess(
+    (v) => coerceGeminiText(v, true),
+    z.string().min(5)
+  ),
+  optionA: z.preprocess((v) => coerceGeminiText(v, true), z.string().min(1)),
+  optionB: z.preprocess((v) => coerceGeminiText(v, true), z.string().min(1)),
+  optionC: z.preprocess((v) => coerceGeminiText(v, true), z.string().min(1)),
+  optionD: z.preprocess((v) => coerceGeminiText(v, true), z.string().min(1)),
+  correctOption: z.preprocess(
+    (v) => normalizeGeminiOptionLetter(v),
+    z.enum(["A", "B", "C", "D"])
+  ),
+  explanationMarkdown: z.preprocess(
+    (v) => coerceGeminiText(v, true),
+    z.string()
+  ),
 });
 
 const aiOutputSchema = z.object({
-  title: z.string().trim().min(3).max(180).optional(),
-  description: z.string().trim().max(400).optional(),
+  title: z.preprocess((v) => {
+    const text = coerceGeminiText(v, true).slice(0, 180);
+    return text.length >= 3 ? text : undefined;
+  }, z.string().min(3).max(180).optional()),
+  description: z.preprocess((v) => {
+    const text = coerceGeminiText(v, true).slice(0, 400);
+    return text || undefined;
+  }, z.string().max(400).optional()),
   questions: z.array(aiQuestionSchema).min(3),
 });
 
@@ -42,17 +64,6 @@ const DIFFICULTY_LABEL: Record<string, string> = {
   TRUNG_BINH: "Trung bình (thông hiểu, vận dụng chuẩn chương trình)",
   NANG_CAO: "Nâng cao (vận dụng sâu, phân biệt tinh tế)",
 };
-
-function extractJsonString(raw: string): string {
-  const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  if (fenced?.[1]) return fenced[1].trim();
-  const firstBrace = raw.indexOf("{");
-  const lastBrace = raw.lastIndexOf("}");
-  if (firstBrace !== -1 && lastBrace > firstBrace) {
-    return raw.slice(firstBrace, lastBrace + 1);
-  }
-  return raw.trim();
-}
 
 export async function POST(req: Request) {
   const user = await getActiveApiUser();
@@ -138,7 +149,7 @@ QUY TẮC BẮT BUỘC:
       temperature: 0.4,
     });
 
-    const jsonText = extractJsonString(rawText);
+    const jsonText = extractJsonFromGeminiText(rawText);
     let rawObj: unknown;
     try {
       rawObj = JSON.parse(jsonText);
@@ -149,7 +160,8 @@ QUY TẮC BẮT BUỘC:
       );
     }
 
-    const validated = aiOutputSchema.safeParse(rawObj);
+    const normalizedObj = Array.isArray(rawObj) ? { questions: rawObj } : rawObj;
+    const validated = aiOutputSchema.safeParse(normalizedObj);
     if (!validated.success) {
       return NextResponse.json(
         { error: "AI tạo chưa đủ câu hỏi trắc nghiệm hợp lệ, vui lòng thử lại." },
@@ -225,14 +237,14 @@ QUY TẮC BẮT BUỘC:
     });
   } catch (err) {
     console.error("[AI Game Generator] error:", err);
-    const isGeminiBusy =
-      err instanceof Error && err.message.includes("Gemini đang quá tải");
+    if (err instanceof GeminiApiError) {
+      return NextResponse.json(
+        { error: err.message },
+        { status: getGeminiErrorHttpStatus(err) }
+      );
+    }
     return NextResponse.json(
-      {
-        error: isGeminiBusy
-          ? "Hệ thống AI đang bận tạm thời. Vui lòng thử lại sau vài giây."
-          : "Không thể tạo bộ câu hỏi bằng AI lúc này. Vui lòng thử lại.",
-      },
+      { error: "Không thể tạo bộ câu hỏi bằng AI lúc này. Vui lòng thử lại." },
       { status: 500 }
     );
   }

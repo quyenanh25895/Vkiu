@@ -191,11 +191,20 @@ export function TeacherGradingForm({
       const res = await fetch(`/api/admin/attempts/${attemptId}/ai-grade`, {
         method: "POST",
       });
-      const data = await res.json();
+      let data: { error?: string; draft?: AiAttemptGradingDraft } = {};
+      try {
+        data = (await res.json()) as typeof data;
+      } catch {
+        data = {};
+      }
       if (!res.ok) {
-        setAiError(data.error || "Không thể chạy AI chấm sơ bộ.");
+        const fallbackMsg =
+          res.status === 504
+            ? "AI chấm bài quá thời gian chờ. Cô vui lòng bấm chấm lại."
+            : "Không thể chạy AI chấm sơ bộ.";
+        setAiError(data.error || fallbackMsg);
       } else if (data.draft) {
-        const draft = data.draft as AiAttemptGradingDraft;
+        const draft = data.draft;
         setAiDraft(draft);
         // Nếu bài chưa công bố điểm, tự động điền luôn bản nháp AI vào ô chấm để cô rà soát nhanh
         if (gradingStatus === "PENDING_REVIEW") {
@@ -208,6 +217,8 @@ export function TeacherGradingForm({
             draft.pdfReadFromDrive ? ", đã đọc trực tiếp file PDF bài làm trên Drive" : ""
           }). Học sinh CHƯA thấy điểm này — cô hãy kiểm tra, chỉnh sửa nếu cần rồi bấm "Duyệt & Công bố điểm".`
         );
+      } else {
+        setAiError("Phản hồi từ máy chủ không chứa bản nháp chấm điểm. Vui lòng thử lại.");
       }
     } catch {
       setAiError("Lỗi kết nối khi gọi AI chấm bài. Vui lòng thử lại.");

@@ -55,14 +55,23 @@ export function AiGameGenerator() {
         }),
       });
 
-      const data = (await res.json()) as {
+      let data: {
         error?: string;
         pinCode?: string | null;
         quizId?: string;
-      };
+      } = {};
+      try {
+        data = (await res.json()) as typeof data;
+      } catch {
+        data = {};
+      }
 
       if (!res.ok) {
-        setError(data.error ?? "Không thể tạo bộ câu hỏi bằng AI.");
+        const fallbackMsg =
+          res.status === 504
+            ? "AI xử lý quá thời gian chờ. Vui lòng thử lại hoặc giảm số câu."
+            : "Không thể tạo bộ câu hỏi bằng AI.";
+        setError(data.error ?? fallbackMsg);
         setLoading(false);
         return;
       }
@@ -73,6 +82,9 @@ export function AiGameGenerator() {
       } else if (data.quizId) {
         router.push(`/quan-tri/de-thi/${data.quizId}`);
         router.refresh();
+      } else {
+        setError("Phản hồi từ máy chủ không hợp lệ. Vui lòng thử lại.");
+        setLoading(false);
       }
     } catch {
       setError("Lỗi kết nối máy chủ. Vui lòng thử lại.");

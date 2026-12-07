@@ -2,7 +2,13 @@ import { NextResponse } from "next/server";
 import mammoth from "mammoth";
 import { extractText } from "unpdf";
 import { getActiveApiUser } from "@/lib/auth-guard";
-import { generateWithGeminiFallback } from "@/lib/gemini";
+import {
+  GeminiApiError,
+  generateWithGeminiFallback,
+  getGeminiErrorHttpStatus,
+} from "@/lib/gemini";
+
+export const maxDuration = 60;
 
 const MAX_FILE_SIZE = 15 * 1024 * 1024; // 15 MB
 
@@ -167,6 +173,12 @@ export async function POST(req: Request) {
       { status: 400 }
     );
   } catch (err) {
+    if (err instanceof GeminiApiError) {
+      return NextResponse.json(
+        { error: err.message },
+        { status: getGeminiErrorHttpStatus(err) }
+      );
+    }
     const message =
       err instanceof Error
         ? err.message

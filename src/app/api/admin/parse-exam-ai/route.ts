@@ -3,29 +3,81 @@ import mammoth from "mammoth";
 import { extractText } from "unpdf";
 import { z } from "zod";
 import { getActiveApiUser } from "@/lib/auth-guard";
-import { generateWithGeminiFallback } from "@/lib/gemini";
+import {
+  coerceGeminiText,
+  extractJsonFromGeminiText,
+  GeminiApiError,
+  generateWithGeminiFallback,
+  getGeminiErrorHttpStatus,
+  normalizeGeminiOptionLetter,
+} from "@/lib/gemini";
 import { parseMultiExamsLocal } from "@/lib/question-parser";
+
+export const maxDuration = 60;
 
 const MAX_FILE_SIZE = 15 * 1024 * 1024; // 15 MB
 
-const aiQuestionSchema = z.object({
-  questionType: z.enum(["MCQ", "ESSAY"]),
-  maxScore: z.number().min(0.25).max(10).default(1),
-  contentMarkdown: z.string().min(1),
-  optionA: z.string().default(""),
-  optionB: z.string().default(""),
-  optionC: z.string().default(""),
-  optionD: z.string().default(""),
-  correctOption: z.enum(["A", "B", "C", "D", ""]).default(""),
-  explanationMarkdown: z.string().default(""),
-});
+const coerceString = z.preprocess((v) => coerceGeminiText(v, false), z.string());
+const coerceTrimmedString = z.preprocess((v) => coerceGeminiText(v, true), z.string());
+const coerceCorrectOption = z.preprocess(
+  (v) => normalizeGeminiOptionLetter(v),
+  z.enum(["A", "B", "C", "D", ""])
+);
+
+const aiQuestionSchema = z
+  .object({
+    questionType: z.preprocess((v) => {
+      if (typeof v === "string") {
+        const up = v.trim().toUpperCase();
+        if (up === "MCQ" || up === "ESSAY") return up;
+      }
+      return undefined;
+    }, z.enum(["MCQ", "ESSAY"]).optional()),
+    maxScore: z.preprocess((v) => {
+      if (v == null || v === "" || typeof v === "boolean") return 1;
+      const n = Number(v);
+      return Number.isFinite(n) && n > 0 ? Math.min(10, Math.max(0.25, n)) : 1;
+    }, z.number()),
+    contentMarkdown: coerceTrimmedString.pipe(z.string().min(1)),
+    optionA: coerceString,
+    optionB: coerceString,
+    optionC: coerceString,
+    optionD: coerceString,
+    correctOption: coerceCorrectOption,
+    explanationMarkdown: coerceString,
+  })
+  .transform((q) => {
+    const hasOptions = Boolean(q.optionA.trim() && q.optionB.trim());
+    const questionType = q.questionType ?? (hasOptions ? "MCQ" : "ESSAY");
+    return {
+      ...q,
+      questionType,
+      correctOption: questionType === "MCQ" ? q.correctOption : ("" as const),
+    };
+  });
 
 const aiExamSchema = z.object({
-  title: z.string().min(1),
-  description: z.string().default(""),
-  examType: z.enum(["MCQ", "ESSAY", "MIXED"]).default("MIXED"),
-  durationMinutes: z.number().int().min(5).max(180).default(45),
-  passageMarkdown: z.string().default(""),
+  title: z.preprocess((v) => {
+    const text = coerceGeminiText(v, true).slice(0, 200);
+    return text.length >= 2 ? text : "Đề luyện tập mới";
+  }, z.string().min(2).max(200)),
+  description: z.preprocess(
+    (v) => coerceGeminiText(v, true).slice(0, 1000),
+    z.string().max(1000)
+  ),
+  examType: z.preprocess((v) => {
+    if (typeof v === "string") {
+      const up = v.trim().toUpperCase();
+      if (up === "MCQ" || up === "ESSAY" || up === "MIXED") return up;
+    }
+    return "MIXED";
+  }, z.enum(["MCQ", "ESSAY", "MIXED"])),
+  durationMinutes: z.preprocess((v) => {
+    if (v == null || v === "" || typeof v === "boolean") return 45;
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) && n > 0 ? Math.min(180, Math.max(5, n)) : 45;
+  }, z.number().int()),
+  passageMarkdown: coerceString,
   questions: z.array(aiQuestionSchema).min(1),
 });
 
@@ -73,11 +125,24 @@ async function callGeminiStructured(
     temperature: 0.15,
   });
 
-  const cleaned = rawJson.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
-  const parsedJson = JSON.parse(cleaned);
-  const validated = aiResponseSchema.safeParse(parsedJson);
+  const cleaned = extractJsonFromGeminiText(rawJson);
+  let parsedJson: unknown;
+  try {
+    parsedJson = JSON.parse(cleaned);
+  } catch {
+    throw new Error("AI trả về dữ liệu JSON chưa hoàn chỉnh. Vui lòng bấm phân tích lại.");
+  }
+  const normalizedRoot = Array.isArray(parsedJson)
+    ? { exams: parsedJson }
+    : parsedJson &&
+        typeof parsedJson === "object" &&
+        !("exams" in parsedJson) &&
+        "questions" in parsedJson
+      ? { exams: [parsedJson] }
+      : parsedJson;
+  const validated = aiResponseSchema.safeParse(normalizedRoot);
   if (!validated.success) {
-    throw new Error("Cấu trúc đề do AI trả về chưa hợp lệ.");
+    throw new Error("Cấu trúc đề do AI trả về chưa hợp lệ. Vui lòng thử lại.");
   }
 
   return validated.data.exams;
@@ -227,13 +292,19 @@ export async function POST(req: Request) {
           return NextResponse.json({
             exams: localExams,
             engine: "local-fallback",
-            note: "Gemini đang bận (503) nên hệ thống đã tự động bóc tách trực tiếp bằng bộ đọc nội bộ!",
+            note: "Gemini đang gặp sự cố tạm thời nên hệ thống đã tự động bóc tách trực tiếp bằng bộ đọc nội bộ!",
           });
         }
       }
       throw aiErr;
     }
   } catch (err) {
+    if (err instanceof GeminiApiError) {
+      return NextResponse.json(
+        { error: err.message },
+        { status: getGeminiErrorHttpStatus(err) }
+      );
+    }
     const message =
       err instanceof Error ? err.message : "Có lỗi xảy ra khi phân tích đề.";
     return NextResponse.json({ error: message }, { status: 500 });

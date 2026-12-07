@@ -52,13 +52,30 @@ export function BulkQuestionImporter({ quizId }: { quizId: string }) {
         method: "POST",
         body: fd,
       });
-      const data = await res.json();
+      let data: { error?: string; text?: string } = {};
+      try {
+        data = await res.json();
+      } catch {
+        data = {};
+      }
 
       if (!res.ok) {
-        setStatusMsg({ type: "err", text: data.error || "Không thể đọc tệp tin." });
+        const fallbackMsg =
+          res.status === 413
+            ? "Tệp tin vượt giới hạn tải lên (~4.5 MB trên máy chủ Vercel). Hãy nén nhẹ ảnh/PDF hoặc chuyển sang file Word (.docx)."
+            : res.status === 504
+              ? "AI xử lý quá thời gian chờ. Hãy thử lại hoặc chia nhỏ file đề."
+              : "Không thể đọc tệp tin.";
+        setStatusMsg({ type: "err", text: data.error || fallbackMsg });
+      } else if (typeof data.text !== "string" || !data.text.trim()) {
+        setStatusMsg({
+          type: "err",
+          text: "Không nhận được nội dung câu hỏi hợp lệ từ máy chủ. Vui lòng thử lại.",
+        });
       } else {
+        const extracted = data.text;
         setRawText((prev) =>
-          prev.trim() ? `${prev.trim()}\n\n${data.text}` : data.text
+          prev.trim() ? `${prev.trim()}\n\n${extracted}` : extracted
         );
         setStatusMsg({
           type: "ok",

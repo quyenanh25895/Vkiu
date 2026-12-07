@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getActiveApiUser } from "@/lib/auth-guard";
-import { generateWithGeminiFallback } from "@/lib/gemini";
+import {
+  extractJsonFromGeminiText,
+  GeminiApiError,
+  generateWithGeminiFallback,
+  getGeminiErrorHttpStatus,
+} from "@/lib/gemini";
 import { extractDriveFileId, getDriveDownloadUrl } from "@/lib/gdrive";
 import { computeQuizScore } from "@/lib/quiz-access";
 import {
@@ -140,6 +145,7 @@ export async function POST(
       answers = {};
     }
 
+    const routeStartedAt = Date.now();
     const quizRubric = await getQuizRubric(attempt.quizId);
     const hasCustomRubric = quizRubric.trim().length > 0;
 
@@ -310,17 +316,19 @@ ${questionContextBlocks.join("\n\n")}`;
       parts.push(...inlineMediaParts);
     }
 
+    const remainingBudgetMs = Math.max(
+      15_000,
+      48_000 - (Date.now() - routeStartedAt)
+    );
     const rawJson = await generateWithGeminiFallback({
       apiKey,
       parts,
       responseMimeType: "application/json",
       temperature: 0.15,
+      totalBudgetMs: remainingBudgetMs,
     });
 
-    const cleaned = rawJson
-      .replace(/^```json\s*/i, "")
-      .replace(/```\s*$/i, "")
-      .trim();
+    const cleaned = extractJsonFromGeminiText(rawJson);
 
     let parsedJson: unknown;
     try {
@@ -402,6 +410,12 @@ ${questionContextBlocks.join("\n\n")}`;
 
     return NextResponse.json({ ok: true, draft });
   } catch (err) {
+    if (err instanceof GeminiApiError) {
+      return NextResponse.json(
+        { error: err.message },
+        { status: getGeminiErrorHttpStatus(err) }
+      );
+    }
     const message =
       err instanceof Error
         ? err.message

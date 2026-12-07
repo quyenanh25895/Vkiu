@@ -4,7 +4,11 @@ import { extractText } from "unpdf";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getActiveApiUser } from "@/lib/auth-guard";
-import { generateWithGeminiFallback } from "@/lib/gemini";
+import {
+  GeminiApiError,
+  generateWithGeminiFallback,
+  getGeminiErrorHttpStatus,
+} from "@/lib/gemini";
 import { saveQuizRubric } from "@/lib/ai-grading";
 
 export const maxDuration = 60;
@@ -174,6 +178,12 @@ export async function POST(
       source,
     });
   } catch (err) {
+    if (err instanceof GeminiApiError) {
+      return NextResponse.json(
+        { error: err.message },
+        { status: getGeminiErrorHttpStatus(err) }
+      );
+    }
     const message =
       err instanceof Error ? err.message : "Không thể xử lý file barem chấm.";
     return NextResponse.json({ error: message }, { status: 500 });

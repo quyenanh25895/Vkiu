@@ -94,12 +94,34 @@ export function AiExamImporter({
         method: "POST",
         body: fd,
       });
-      const data = await res.json();
+
+      let data: {
+        error?: string;
+        exams?: Omit<AiExamDraft, "selected" | "maxAttempts">[];
+        engine?: string;
+        note?: string;
+      } = {};
+      try {
+        data = await res.json();
+      } catch {
+        data = {};
+      }
 
       if (!res.ok) {
-        setStatusMsg({ type: "err", text: data.error || "Không thể phân tích tệp này." });
+        const fallbackMsg =
+          res.status === 413
+            ? "Tệp tin vượt giới hạn tải lên (~4.5 MB trên máy chủ Vercel). Hãy nén nhẹ ảnh/PDF hoặc chuyển sang file Word (.docx)."
+            : res.status === 504
+              ? "AI xử lý quá thời gian chờ. Hãy thử lại hoặc chia nhỏ file đề."
+              : "Không thể phân tích tệp này.";
+        setStatusMsg({ type: "err", text: data.error || fallbackMsg });
+      } else if (!Array.isArray(data.exams) || data.exams.length === 0) {
+        setStatusMsg({
+          type: "err",
+          text: "Phản hồi từ máy chủ không có dữ liệu đề hợp lệ. Vui lòng thử lại.",
+        });
       } else {
-        const list: AiExamDraft[] = (data.exams ?? []).map(
+        const list: AiExamDraft[] = data.exams.map(
           (ex: Omit<AiExamDraft, "selected" | "maxAttempts">) => ({
             ...ex,
             selected: true,
