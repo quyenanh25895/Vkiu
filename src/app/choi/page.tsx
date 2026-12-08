@@ -181,10 +181,10 @@ export default async function PlayLobbyPage({
               </span>
               <div>
                 <h2 className="font-display text-lg font-bold text-[#1C1917] sm:text-xl">
-                  Tự ôn thi với Lật thẻ Flashcards
+                  Trạm Luyện Thi Bộ Thẻ — 4 Chế Độ Game Tự Luyện
                 </h2>
                 <p className="text-xs text-[#57534E]">
-                  Ôn nhanh tác giả – tác phẩm, biện pháp tu từ và kiến thức trọng tâm theo khối lớp (không cần mã PIN).
+                  Lật thẻ 3D quẹt trái/phải • Sinh tồn 3 tim • Ghép đôi Kỷ lục • Phản xạ Đúng/Sai 45s (miễn phí, không cần mã PIN).
                 </p>
               </div>
             </div>
@@ -239,7 +239,7 @@ export default async function PlayLobbyPage({
                     )}
                   </div>
                   <p className="mt-3 text-xs font-bold text-[#244F44] group-hover:text-[#8F2D22]">
-                    Bắt đầu lật thẻ ôn nhanh →
+                    Vào chơi 4 chế độ ôn thi →
                   </p>
                 </Link>
               ))}
