@@ -7,6 +7,10 @@ import {
   normalizePinCode,
   parseRoomConfig,
 } from "@/lib/game";
+import {
+  parseMatchRoomPairCount,
+  parsePairDeckItems,
+} from "@/lib/game-deck";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +35,7 @@ export async function GET(
       pinCode: true,
       mode: true,
       quizId: true,
+      deckId: true,
       title: true,
       status: true,
       secondsPerQuestion: true,
@@ -38,6 +43,9 @@ export async function GET(
       createdAt: true,
       quiz: {
         select: { title: true },
+      },
+      deck: {
+        select: { title: true, itemsJson: true },
       },
     },
   });
@@ -51,11 +59,23 @@ export async function GET(
 
   const { teams } = parseRoomConfig(room.configJson);
 
+  const matchPairCount =
+    room.mode === "MATCH_CARDS" && room.deck
+      ? parseMatchRoomPairCount(
+          room.configJson,
+          parsePairDeckItems(room.deck.itemsJson).length
+        )
+      : 0;
+
   const [totalQuestions, participantCount, leaderboard, teamLeaderboard] =
     await Promise.all([
-      room.quizId ? countPlayableMcqQuestions(room.quizId) : Promise.resolve(0),
+      room.mode === "MATCH_CARDS"
+        ? Promise.resolve(matchPairCount)
+        : room.quizId
+          ? countPlayableMcqQuestions(room.quizId)
+          : Promise.resolve(0),
       prisma.gameParticipant.count({ where: { roomId: room.id } }),
-      getRoomLeaderboard(room.id, 50),
+      getRoomLeaderboard(room.id, 50, room.mode),
       room.mode === "TEAM_BATTLE"
         ? getRoomTeamLeaderboard(room.id, teams)
         : Promise.resolve([]),
@@ -68,7 +88,7 @@ export async function GET(
         pinCode: room.pinCode,
         mode: room.mode,
         title: room.title,
-        quizTitle: room.quiz?.title ?? room.title,
+        quizTitle: room.quiz?.title ?? room.deck?.title ?? room.title,
         status: room.status,
         secondsPerQuestion: room.secondsPerQuestion,
         totalQuestions,

@@ -8,6 +8,7 @@ import {
   Copy,
   ExternalLink,
   Flame,
+  Layers,
   RefreshCw,
   Shield,
   Trophy,
@@ -19,6 +20,7 @@ import {
   type TeamConfig,
   type TeamLeaderboardEntry,
 } from "@/lib/game";
+import { formatMatchDuration } from "@/lib/game-deck";
 
 interface HostGameBoardProps {
   pinCode: string;
@@ -138,6 +140,7 @@ export function HostGameBoard({
     }
   }
 
+  const isMatchMode = mode === "MATCH_CARDS";
   const formattedPin = `${pinCode.slice(0, 3)} ${pinCode.slice(3)}`;
   const top3 = leaderboard.slice(0, 3);
   const maxTeamAvg = Math.max(
@@ -169,10 +172,13 @@ export function HostGameBoard({
               </span>
               <span className="inline-flex items-center gap-1 rounded-full border border-[#B8925A]/60 bg-[#FAF5EA] px-3 py-1 text-xs font-bold text-[#8F2D22]">
                 {mode === "TEAM_BATTLE" && <Shield className="h-3.5 w-3.5" />}
+                {isMatchMode && <Layers className="h-3.5 w-3.5" />}
                 {GAME_MODE_LABELS[mode] ?? mode}
               </span>
               <span className="rounded-full border border-[#E2D7C5] bg-[#F7F1E5] px-3 py-1 text-xs font-semibold text-[#4A433C]">
-                {questionTotal} câu • {secondsPerQuestion} giây/câu
+                {isMatchMode
+                  ? `${questionTotal} cặp thẻ • Phạt +3s/lần sai`
+                  : `${questionTotal} câu • ${secondsPerQuestion} giây/câu`}
               </span>
             </div>
 
@@ -383,12 +389,18 @@ export function HostGameBoard({
                         {player.nickname}
                       </p>
                       <p className="text-xs text-[#57534E]">
-                        Đúng {player.correctCount}/{questionTotal} câu
+                        {isMatchMode
+                          ? `Ghép ${player.correctCount}/${questionTotal} cặp`
+                          : `Đúng ${player.correctCount}/${questionTotal} câu`}
                       </p>
                     </div>
                   </div>
                   <p className="font-display mt-3 text-2xl font-extrabold text-[#8F2D22] tabular-nums">
-                    {player.score.toLocaleString("vi-VN")} điểm
+                    {isMatchMode
+                      ? player.finished
+                        ? formatMatchDuration(player.durationMs)
+                        : "Đang ghép..."
+                      : `${player.score.toLocaleString("vi-VN")} điểm`}
                   </p>
                 </div>
               );
@@ -448,9 +460,15 @@ export function HostGameBoard({
                     <th className="py-2.5 px-3">Đội</th>
                   )}
                   <th className="py-2.5 px-3">Tiến độ</th>
-                  <th className="py-2.5 px-3 text-center">Đúng</th>
-                  <th className="py-2.5 px-3 text-center">Chuỗi</th>
-                  <th className="py-2.5 pl-3 text-right">Điểm</th>
+                  <th className="py-2.5 px-3 text-center">
+                    {isMatchMode ? "Đã ghép" : "Đúng"}
+                  </th>
+                  <th className="py-2.5 px-3 text-center">
+                    {isMatchMode ? "Lần sai" : "Chuỗi"}
+                  </th>
+                  <th className="py-2.5 pl-3 text-right">
+                    {isMatchMode ? "Thành tích" : "Điểm"}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EFE7D8]">
@@ -519,7 +537,15 @@ export function HostGameBoard({
                         {p.correctCount}/{questionTotal}
                       </td>
                       <td className="py-3 px-3 text-center tabular-nums">
-                        {p.bestStreak >= 2 ? (
+                        {isMatchMode ? (
+                          typeof p.wrongAttempts === "number" && p.wrongAttempts > 0 ? (
+                            <span className="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700">
+                              {p.wrongAttempts} (+{p.wrongAttempts * 3}s)
+                            </span>
+                          ) : (
+                            <span className="text-xs font-semibold text-[#244F44]">0</span>
+                          )
+                        ) : p.bestStreak >= 2 ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
                             <Flame className="h-3 w-3" />
                             {p.bestStreak}
@@ -529,7 +555,11 @@ export function HostGameBoard({
                         )}
                       </td>
                       <td className="py-3 pl-3 text-right font-bold text-[#8F2D22] tabular-nums">
-                        {p.score.toLocaleString("vi-VN")}
+                        {isMatchMode
+                          ? p.finished
+                            ? formatMatchDuration(p.durationMs)
+                            : "Đang ghép..."
+                          : p.score.toLocaleString("vi-VN")}
                       </td>
                     </tr>
                   );

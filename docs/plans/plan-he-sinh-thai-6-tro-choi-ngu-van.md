@@ -1,7 +1,7 @@
 # Kế Hoạch Triển Khai: Hệ Sinh Thái 6 Trò Chơi Ngữ Văn (Trung Tâm Game `/choi` & `/quan-tri/game`)
 
 - **Chức năng**: Mở rộng Đấu trường Trắc nghiệm thành **Trung tâm Trò chơi Ngữ văn gồm 6 mẫu game** (Đấu tổ, Vòng quay gọi tên, Ghép đôi Thần tốc, Lật thẻ Flashcards, Điền thơ / Sắp xếp câu văn, Ai là Triệu phú Văn học).
-- **Trạng thái**: Đã hoàn thành **Giai đoạn 1 & Giai đoạn 4** (2026-12-05 — đã đẩy schema Supabase, review chéo bảo mật & vượt qua `prisma generate` + `tsc --noEmit` + `next build`); còn chờ triển khai Giai đoạn 2 & Giai đoạn 3.
+- **Trạng thái**: Đã hoàn thành **Giai đoạn 1, Giai đoạn 2 & Giai đoạn 4** (2026-12-08 — đã review chéo bảo mật & vượt qua `tsc --noEmit` + `next build`); còn chờ triển khai Giai đoạn 3 (Điền thơ & Triệu phú Văn học).
 - **Ngày lập**: 2026-12-05
 
 ---
@@ -153,20 +153,20 @@ flowchart TD
 ### Giai đoạn 2 — Kho Bộ Thẻ (`GameDeck`) + Ghép Đôi Thần Tốc (`MATCH_CARDS`) + Lật Thẻ (`FLASHCARDS`)
 > *Mục tiêu: Tạo 1 bộ thẻ bằng AI hoặc nhập tay, dùng được song song cho cả thi đấu trên lớp lẫn tự ôn thi ở nhà.*
 
-- [ ] **2.1. Tạo API & Server Actions quản lý `GameDeck`**:
-  - Tạo `src/lib/game-deck.ts` (Zod schema cho `PAIR` & `POEM_FILL`, helper xáo trộn không lộ cặp).
-  - Tạo `src/app/api/admin/game/generate-deck-ai/route.ts` (`TEACHER`-only, `maxDuration = 60`, gọi `generateWithGeminiFallback` sinh 6–15 cặp thẻ kiến thức Ngữ văn hoặc câu thơ khuyết).
-  - Thêm Server Actions trong `src/app/quan-tri/actions.ts`: `createGameDeck`, `updateGameDeck`, `deleteGameDeck`, `createDeckGameRoom` (mở phòng PIN cho `MATCH_CARDS` hoặc `POEM_FILL`).
-- [ ] **2.2. Xây dựng UI Quản trị Kho Bộ Thẻ trong `/quan-tri/game`**:
-  - Tạo `src/components/AiDeckGenerator.tsx` & `src/components/GameDeckManager.tsx` (tạo bằng AI, sửa/thêm/xóa từng thẻ, bật/tắt công khai Flashcards, nút 1-click **"Mở phòng Ghép đôi"**).
-- [ ] **2.3. Xây dựng Game Ghép Đôi Thần Tốc (`MATCH_CARDS`)**:
-  - Mở rộng `POST /api/game/[pin]/join` & tạo `POST /api/game/[pin]/match` (xác thực từng cặp ghép hoặc chấm toàn bảng, tính `durationMs` + phạt +3s/lần sai, xếp hạng nhanh nhất).
-  - Tạo `src/components/MatchCardsArena.tsx` (lưới thẻ 2 cột / ô lật chạm 1 tay trên điện thoại, đồng hồ bấm giây 0.1s, hiệu ứng xanh/rung nhẹ khi ghép đúng/sai, bảng vàng theo giây).
-  - Cập nhật `src/app/choi/[pin]/page.tsx` & `HostGameBoard.tsx` để tự hiển thị đúng giao diện & BXH theo giây khi `mode === "MATCH_CARDS"`.
-- [ ] **2.4. Xây dựng Chế độ Lật Thẻ Ôn Nhanh (`FLASHCARDS`)**:
-  - Tạo `src/app/choi/the-nho/[deckId]/page.tsx` (chỉ đọc `GameDeck` có `isPublic: true` & `deckType: "PAIR"`).
-  - Tạo `src/components/FlashcardStudyDeck.tsx` (thẻ 2 mặt lật mượt, nút **"Đã thuộc"** / **"Ôn lại"**, xáo thẻ, chế độ chỉ ôn thẻ chưa thuộc, lưu tiến độ bằng `localStorage`).
-- [ ] **2.5. Kiểm chứng Giai đoạn 2**: Chạy subagent review chéo + `npx tsc --noEmit` + `npm run build`.
+- [x] **2.1. Tạo API & Server Actions quản lý `GameDeck`**:
+  - Tạo `src/lib/game-deck.ts` (Zod schema cho `PAIR`, helper xáo trộn không lộ cặp bằng token ngẫu nhiên độc lập).
+  - Tạo `src/app/api/admin/game/generate-deck-ai/route.ts` (`TEACHER`-only, `maxDuration = 60`, gọi `generateWithGeminiFallback` sinh 6–15 cặp thẻ kiến thức Ngữ văn 1-1).
+  - Thêm Server Actions trong `src/app/quan-tri/actions.ts`: `createGameDeck`, `updateGameDeck`, `toggleGameDeckPublic`, `deleteGameDeck`, `createDeckGameRoom` (mở phòng PIN cho `MATCH_CARDS`).
+- [x] **2.2. Xây dựng UI Quản trị Kho Bộ Thẻ trong `/quan-tri/game`**:
+  - Tạo `src/components/AiDeckGenerator.tsx` & `src/components/GameDeckManager.tsx` (tạo bằng AI, soạn tay / dán nhanh nhiều dòng `Mặt trước | Mặt sau | Ghi chú`, sửa/thêm/xóa từng thẻ, bật/tắt công khai Flashcards, nút 1-click **"Mở phòng Ghép đôi"**).
+- [x] **2.3. Xây dựng Game Ghép Đôi Thần Tốc (`MATCH_CARDS`)**:
+  - Mở rộng `GET /api/game/[pin]`, `POST /api/game/[pin]/join` & tạo `POST /api/game/[pin]/match` (xác thực cặp ghép nguyên tử với khóa `metaJson` + chống phạt oan khi trùng mặt sau, tính `durationMs` + phạt +3s/lần sai, xếp hạng nhanh nhất).
+  - Tạo `src/components/MatchCardsArena.tsx` (lưới thẻ 2 cột chạm 1 tay trên điện thoại, đồng hồ bấm giây 0.1s neo theo server, âm thanh Web Audio, bảng vàng theo giây).
+  - Cập nhật `src/app/choi/[pin]/page.tsx`, `src/app/quan-tri/game/[pin]/page.tsx` & `HostGameBoard.tsx` để tự hiển thị đúng giao diện & BXH theo giây khi `mode === "MATCH_CARDS"`.
+- [x] **2.4. Xây dựng Chế độ Lật Thẻ Ôn Nhanh (`FLASHCARDS`)**:
+  - Tạo `src/app/choi/the-nho/[deckId]/page.tsx` (chặn khách/học sinh xem bộ thẻ nội bộ `isPublic: false`, cho phép giáo viên xem trước).
+  - Tạo `src/components/FlashcardStudyDeck.tsx` (thẻ 2 mặt lật 3D chuẩn Safari + tôn trọng `prefers-reduced-motion`, phím tắt `Space`/`←`/`→`/`1`/`2`, nút **"Đã thuộc"** / **"Cần ôn lại"**, xáo thẻ, đảo mặt, chỉ ôn thẻ chưa thuộc, lưu tiến độ bằng `localStorage`).
+- [x] **2.5. Kiểm chứng Giai đoạn 2**: Chạy subagent review chéo + xử lý triệt để toàn bộ 1 Critical, 5 Important, 3 Minor + pass `npx tsc --noEmit` & `npx next build`.
 
 ---
 

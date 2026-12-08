@@ -10,6 +10,10 @@ import {
   parseRoomConfig,
 } from "@/lib/game";
 import {
+  parseMatchRoomPairCount,
+  parsePairDeckItems,
+} from "@/lib/game-deck";
+import {
   deleteGameRoom,
   toggleGameRoomStatus,
 } from "@/app/quan-tri/actions";
@@ -48,6 +52,13 @@ export default async function AdminGameRoomDetailPage({
           title: true,
         },
       },
+      deck: {
+        select: {
+          id: true,
+          title: true,
+          itemsJson: true,
+        },
+      },
       _count: { select: { participants: true } },
     },
   });
@@ -57,10 +68,21 @@ export default async function AdminGameRoomDetailPage({
   }
 
   const { teams } = parseRoomConfig(room.configJson);
+  const matchPairCount =
+    room.mode === "MATCH_CARDS" && room.deck
+      ? parseMatchRoomPairCount(
+          room.configJson,
+          parsePairDeckItems(room.deck.itemsJson).length
+        )
+      : 0;
 
   const [totalQuestions, leaderboard, teamLeaderboard] = await Promise.all([
-    room.quizId ? countPlayableMcqQuestions(room.quizId) : Promise.resolve(0),
-    getRoomLeaderboard(room.id, 50),
+    room.mode === "MATCH_CARDS"
+      ? Promise.resolve(matchPairCount)
+      : room.quizId
+        ? countPlayableMcqQuestions(room.quizId)
+        : Promise.resolve(0),
+    getRoomLeaderboard(room.id, 50, room.mode),
     room.mode === "TEAM_BATTLE"
       ? getRoomTeamLeaderboard(room.id, teams)
       : Promise.resolve([]),
@@ -86,6 +108,15 @@ export default async function AdminGameRoomDetailPage({
             >
               <FileEdit className="h-3.5 w-3.5" />
               <span>Sửa bộ câu hỏi gốc</span>
+            </Link>
+          )}
+          {room.deck && (
+            <Link
+              href="/quan-tri/game?tab=decks"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#D8CCB8] bg-[#FFFDF9] px-3.5 py-1.5 text-xs font-semibold text-[#3A332C] hover:bg-[#F7F1E5]"
+            >
+              <FileEdit className="h-3.5 w-3.5" />
+              <span>Quản lý bộ thẻ gốc</span>
             </Link>
           )}
 

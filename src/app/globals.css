@@ -230,6 +230,36 @@ body {
   color: var(--ink-primary);
 }
 
+/* Hiệu ứng lật thẻ Flashcards 3D (tự động co giãn theo mặt cao hơn, tôn trọng prefers-reduced-motion) */
+.flashcard-scene {
+  perspective: 1200px;
+}
+
+.flashcard-inner {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.flashcard-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.flashcard-face {
+  grid-area: 1 / 1;
+  min-width: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flashcard-front {
+  transform: rotateY(0deg);
+}
+
+.flashcard-back {
+  transform: rotateY(180deg);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -240,5 +270,21 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .flashcard-inner {
+    transform-style: flat;
+  }
+  .flashcard-inner.is-flipped {
+    transform: none;
+  }
+  .flashcard-back {
+    transform: none;
+    display: none;
+  }
+  .flashcard-inner.is-flipped .flashcard-face:not(.flashcard-back) {
+    display: none;
+  }
+  .flashcard-inner.is-flipped .flashcard-back {
+    display: flex;
   }
 }

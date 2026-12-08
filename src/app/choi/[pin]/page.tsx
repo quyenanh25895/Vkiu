@@ -8,9 +8,14 @@ import {
   normalizePinCode,
   parseRoomConfig,
 } from "@/lib/game";
+import {
+  parseMatchRoomPairCount,
+  parsePairDeckItems,
+} from "@/lib/game-deck";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { GamePlayerArena } from "@/components/GamePlayerArena";
+import { MatchCardsArena } from "@/components/MatchCardsArena";
 
 export const dynamic = "force-dynamic";
 
@@ -32,10 +37,18 @@ export default async function PlayRoomPage({
             pinCode: true,
             mode: true,
             quizId: true,
+            deckId: true,
             title: true,
             status: true,
             secondsPerQuestion: true,
             configJson: true,
+            deck: {
+              select: {
+                id: true,
+                itemsJson: true,
+                isPublic: true,
+              },
+            },
           },
         })
       : null,
@@ -78,11 +91,23 @@ export default async function PlayRoomPage({
   }
 
   const { teams } = parseRoomConfig(room.configJson);
+  const isMatchMode = room.mode === "MATCH_CARDS";
+  const matchPairCount =
+    isMatchMode && room.deck
+      ? parseMatchRoomPairCount(
+          room.configJson,
+          parsePairDeckItems(room.deck.itemsJson).length
+        )
+      : 0;
 
   const [totalQuestions, initialLeaderboard, initialTeamLeaderboard] =
     await Promise.all([
-      room.quizId ? countPlayableMcqQuestions(room.quizId) : Promise.resolve(0),
-      getRoomLeaderboard(room.id, 50),
+      isMatchMode
+        ? Promise.resolve(matchPairCount)
+        : room.quizId
+          ? countPlayableMcqQuestions(room.quizId)
+          : Promise.resolve(0),
+      getRoomLeaderboard(room.id, 50, room.mode),
       room.mode === "TEAM_BATTLE"
         ? getRoomTeamLeaderboard(room.id, teams)
         : Promise.resolve([]),
@@ -95,10 +120,12 @@ export default async function PlayRoomPage({
         {totalQuestions === 0 ? (
           <div className="editorial-card mx-auto max-w-lg rounded-3xl p-8 text-center">
             <h1 className="font-display text-2xl font-bold text-[#1C1917]">
-              Phòng chưa có câu hỏi
+              {isMatchMode ? "Phòng chưa đủ cặp thẻ" : "Phòng chưa có câu hỏi"}
             </h1>
             <p className="mt-2 text-sm text-[#57534E]">
-              Đề thi của phòng này hiện chưa có câu hỏi trắc nghiệm hợp lệ.
+              {isMatchMode
+                ? "Bộ thẻ của phòng này hiện chưa có đủ tối thiểu 4 cặp thẻ hợp lệ."
+                : "Đề thi của phòng này hiện chưa có câu hỏi trắc nghiệm hợp lệ."}
             </p>
             <Link
               href="/choi"
@@ -107,6 +134,17 @@ export default async function PlayRoomPage({
               Quay lại nhập PIN
             </Link>
           </div>
+        ) : isMatchMode ? (
+          <MatchCardsArena
+            key={room.pinCode}
+            pinCode={room.pinCode}
+            roomTitle={room.title}
+            roomStatus={room.status}
+            totalPairs={totalQuestions}
+            publicDeckId={room.deck?.isPublic ? room.deck.id : null}
+            defaultNickname={defaultNickname}
+            initialLeaderboard={initialLeaderboard}
+          />
         ) : (
           <GamePlayerArena
             pinCode={room.pinCode}

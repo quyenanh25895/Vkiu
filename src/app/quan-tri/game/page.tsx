@@ -6,13 +6,22 @@ import {
   GAME_MODE_LABELS,
 } from "@/lib/game";
 import {
+  parseMatchRoomPairCount,
+  parsePairDeckItems,
+} from "@/lib/game-deck";
+import {
   deleteGameRoom,
   toggleGameRoomStatus,
 } from "@/app/quan-tri/actions";
 import { AdminActionForm } from "@/components/AdminActionForm";
 import { AdminGameTabs } from "@/components/AdminGameTabs";
+import { AiDeckGenerator } from "@/components/AiDeckGenerator";
 import { AiGameGenerator } from "@/components/AiGameGenerator";
 import { ExistingQuizRoomForm } from "@/components/ExistingQuizRoomForm";
+import {
+  GameDeckManager,
+  type ManagedGameDeck,
+} from "@/components/GameDeckManager";
 import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
 import {
   ExternalLink,
@@ -21,7 +30,6 @@ import {
   Lock,
   PlusCircle,
   Shield,
-  Sparkles,
   Trash2,
   Unlock,
   Users,
@@ -38,7 +46,7 @@ export default async function AdminGamePage({
   const { error, tab } = await searchParams;
   const activeTab = tab === "decks" ? "decks" : "rooms";
 
-  const [quizzes, rooms, roomCount, decks] = await Promise.all([
+  const [quizzes, rooms, roomCount, deckCount, decks] = await Promise.all([
     activeTab === "rooms"
       ? prisma.quiz.findMany({
           orderBy: { createdAt: "desc" },
@@ -81,23 +89,35 @@ export default async function AdminGamePage({
                 },
               },
             },
+            deck: {
+              select: {
+                id: true,
+                title: true,
+                itemsJson: true,
+              },
+            },
             _count: { select: { participants: true } },
           },
         })
       : Promise.resolve([]),
     prisma.gameRoom.count(),
-    prisma.gameDeck.findMany({
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        title: true,
-        deckType: true,
-        targetGrade: true,
-        description: true,
-        isPublic: true,
-        createdAt: true,
-      },
-    }),
+    prisma.gameDeck.count(),
+    activeTab === "decks"
+      ? prisma.gameDeck.findMany({
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            title: true,
+            deckType: true,
+            targetGrade: true,
+            description: true,
+            itemsJson: true,
+            isPublic: true,
+            createdAt: true,
+            _count: { select: { gameRooms: true } },
+          },
+        })
+      : Promise.resolve([]),
   ]);
 
   const playableQuizzes = quizzes
@@ -108,6 +128,20 @@ export default async function AdminGamePage({
       mcqCount: filterPlayableMcqQuestions(q.questions).length,
     }))
     .filter((q) => q.mcqCount > 0);
+
+  const managedDecks: ManagedGameDeck[] = decks
+    .filter((d) => d.deckType === "PAIR")
+    .map((d) => ({
+      id: d.id,
+      title: d.title,
+      deckType: d.deckType,
+      targetGrade: d.targetGrade,
+      description: d.description,
+      isPublic: d.isPublic,
+      items: parsePairDeckItems(d.itemsJson),
+      roomCount: d._count.gameRooms,
+      createdAtIso: d.createdAt.toISOString(),
+    }));
 
   return (
     <div className="space-y-6">
@@ -138,85 +172,24 @@ export default async function AdminGamePage({
       <AdminGameTabs
         activeTab={activeTab}
         roomCount={roomCount}
-        deckCount={decks.length}
+        deckCount={deckCount}
       />
 
       {activeTab === "decks" ? (
-        <div className="space-y-5">
-          <div className="editorial-card rounded-2xl p-6">
-            <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#244F44] text-white shadow-xs">
-                <Layers className="h-5 w-5" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <h2 className="font-display text-lg font-bold text-[#1C1917]">
-                  Kho Bộ Thẻ &amp; Câu Thơ (GameDeck)
-                </h2>
-                <p className="mt-1 text-sm text-[#57534E]">
-                  Hạ tầng bảng dữ liệu <code className="rounded bg-[#F1E9DA] px-1.5 py-0.5 text-xs">GameDeck</code> đã sẵn sàng trên Supabase. Trình tạo AI &amp; soạn thẻ cho <strong>Ghép đôi Thần tốc</strong>, <strong>Lật thẻ Flashcards</strong> và <strong>Điền thơ / Nối vế</strong> sẽ mở tại tab này ở Giai đoạn 2 &amp; Giai đoạn 3.
-                </p>
-              </div>
+        <div className="space-y-6">
+          {error === "too_few_cards" && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              Bộ thẻ cần có ít nhất 4 cặp thẻ hợp lệ mới mở được phòng Ghép đôi Thần tốc.
             </div>
+          )}
+          {(error === "invalid" || error === "not_found") && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              Không tìm thấy bộ thẻ hợp lệ để mở phòng Ghép đôi. Vui lòng thử lại.
+            </div>
+          )}
 
-            {decks.length > 0 ? (
-              <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                {decks.map((deck) => (
-                  <div
-                    key={deck.id}
-                    className="min-w-0 rounded-xl border border-[#E5DCCB] bg-[#FAF6EE] p-4"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-full bg-[#244F44]/12 px-2.5 py-0.5 text-[11px] font-bold text-[#244F44]">
-                        {deck.deckType === "POEM_FILL"
-                          ? "Điền thơ"
-                          : "Bộ thẻ ghép đôi / Flashcards"}
-                      </span>
-                      {deck.targetGrade && (
-                        <span className="text-xs font-semibold text-[#57534E]">
-                          Lớp {deck.targetGrade}
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-2 font-semibold text-[#1C1917]">
-                      {deck.title}
-                    </p>
-                    {deck.description && (
-                      <p className="mt-1 text-xs text-[#57534E]">
-                        {deck.description}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                <div className="min-w-0 rounded-2xl border border-dashed border-[#D8CCB8] bg-[#FAF6EE] p-4">
-                  <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#8F2D22]">
-                    <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                    Giai đoạn 2 (Sắp triển khai)
-                  </p>
-                  <p className="mt-1.5 font-semibold text-[#1C1917]">
-                    Ghép đôi Thần tốc &amp; Lật thẻ Flashcards 2 mặt
-                  </p>
-                  <p className="mt-1 text-xs text-[#57534E]">
-                    AI tạo 1 bộ thẻ Tác phẩm – Tác giả / Biện pháp tu từ → dùng chung cho cả thi đấu tính giây theo mã PIN và học sinh tự lật thẻ ôn thi miễn phí tại <strong>/choi</strong>.
-                  </p>
-                </div>
-                <div className="min-w-0 rounded-2xl border border-dashed border-[#D8CCB8] bg-[#FAF6EE] p-4">
-                  <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#244F44]">
-                    <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                    Giai đoạn 3 (Sắp triển khai)
-                  </p>
-                  <p className="mt-1.5 font-semibold text-[#1C1917]">
-                    Điền thơ / Nối vế &amp; Ai là Triệu phú Văn học
-                  </p>
-                  <p className="mt-1 text-xs text-[#57534E]">
-                    Ghép mảnh từ hoàn chỉnh câu thơ kiểu Duolingo và thang 15 bậc Triệu phú có 3 quyền trợ giúp (50:50, Hỏi cô AI, Đổi câu).
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
+          <AiDeckGenerator />
+          <GameDeckManager decks={managedDecks} />
         </div>
       ) : (
         <>
@@ -286,9 +259,17 @@ export default async function AdminGamePage({
             ) : (
               <div className="mt-4 divide-y divide-[#ECE3D3]">
                 {rooms.map((room) => {
+                  const isMatch = room.mode === "MATCH_CARDS";
                   const mcqCount = room.quiz
                     ? filterPlayableMcqQuestions(room.quiz.questions).length
                     : 0;
+                  const pairCount =
+                    isMatch && room.deck
+                      ? parseMatchRoomPairCount(
+                          room.configJson,
+                          parsePairDeckItems(room.deck.itemsJson).length
+                        )
+                      : 0;
                   const isOpen = room.status === "OPEN";
                   const isTeam = room.mode === "TEAM_BATTLE";
                   return (
@@ -303,12 +284,13 @@ export default async function AdminGamePage({
                           </span>
                           <span
                             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                              isTeam
+                              isTeam || isMatch
                                 ? "bg-[#244F44]/12 text-[#244F44]"
                                 : "bg-[#FAF5EA] text-[#8F2D22]"
                             }`}
                           >
                             {isTeam && <Shield className="h-3 w-3" />}
+                            {isMatch && <Layers className="h-3 w-3" />}
                             {GAME_MODE_LABELS[room.mode] ?? room.mode}
                           </span>
                           <span
@@ -330,8 +312,10 @@ export default async function AdminGamePage({
                           {room.title}
                         </p>
                         <p className="text-xs text-[#57534E]">
-                          {mcqCount} câu MCQ • {room.secondsPerQuestion} giây/câu • Tạo ngày{" "}
-                          {room.createdAt.toLocaleDateString("vi-VN")}
+                          {isMatch
+                            ? `${pairCount} cặp thẻ • Phạt +3s/lần sai`
+                            : `${mcqCount} câu MCQ • ${room.secondsPerQuestion} giây/câu`}{" "}
+                          • Tạo ngày {room.createdAt.toLocaleDateString("vi-VN")}
                         </p>
                       </div>
 

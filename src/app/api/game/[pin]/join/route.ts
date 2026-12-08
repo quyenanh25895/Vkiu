@@ -15,6 +15,14 @@ import {
   sanitizeNickname,
   toPublicGameQuestion,
 } from "@/lib/game";
+import {
+  createMatchBoardMeta,
+  MIN_PAIR_DECK_ITEMS,
+  parseMatchRoomPairCount,
+  parsePairDeckItems,
+  parseStoredMatchMeta,
+  toPublicMatchBoard,
+} from "@/lib/game-deck";
 
 export const dynamic = "force-dynamic";
 
@@ -106,6 +114,15 @@ export async function POST(
           },
         },
       },
+      deck: {
+        select: {
+          id: true,
+          title: true,
+          deckType: true,
+          itemsJson: true,
+          isPublic: true,
+        },
+      },
     },
   });
 
@@ -113,6 +130,191 @@ export async function POST(
     return NextResponse.json(
       { error: "Không tìm thấy phòng chơi với mã PIN này." },
       { status: 404 }
+    );
+  }
+
+  // ===== NHÁNH RIÊNG CHO CHẾ ĐỘ GHÉP ĐÔI THẦN TỐC (MATCH_CARDS) =====
+  if (room.mode === "MATCH_CARDS") {
+    const deckItems = room.deck ? parsePairDeckItems(room.deck.itemsJson) : [];
+    if (deckItems.length < MIN_PAIR_DECK_ITEMS) {
+      return NextResponse.json(
+        { error: "Bộ thẻ của phòng này chưa đủ tối thiểu 4 cặp hợp lệ." },
+        { status: 400 }
+      );
+    }
+
+    const pairCount = parseMatchRoomPairCount(room.configJson, deckItems.length);
+    const matchRoomPayload = {
+      id: room.id,
+      pinCode: room.pinCode,
+      mode: room.mode,
+      title: room.title,
+      status: room.status,
+      secondsPerQuestion: 0,
+      totalQuestions: pairCount,
+      teams: [],
+    };
+
+    // Khôi phục phiên ghép đôi hiện có bằng playerToken
+    if (parsed.data.playerToken) {
+      const existing = await prisma.gameParticipant.findUnique({
+        where: { playerToken: parsed.data.playerToken },
+      });
+
+      if (existing && existing.roomId === room.id) {
+        let meta = parseStoredMatchMeta(existing.metaJson);
+        if (!meta) {
+          meta = createMatchBoardMeta(deckItems, pairCount);
+          await prisma.gameParticipant.update({
+            where: { id: existing.id },
+            data: { metaJson: JSON.stringify(meta) },
+          });
+        }
+
+        const isFinished = Boolean(existing.finishedAt);
+        const startedAt = existing.questionStartedAt ?? existing.createdAt;
+        const elapsedMs = isFinished
+          ? existing.durationMs
+          : Math.max(0, Date.now() - startedAt.getTime());
+
+        if (isFinished || room.status !== "OPEN") {
+          const leaderboard = await getRoomLeaderboard(room.id, 50, "MATCH_CARDS");
+          return NextResponse.json(
+            {
+              room: matchRoomPayload,
+              participant: {
+                id: existing.id,
+                playerToken: existing.playerToken,
+                nickname: existing.nickname,
+                avatar: existing.avatar,
+                teamName: "",
+                score: existing.score,
+                durationMs: existing.durationMs,
+                correctCount: existing.correctCount,
+                currentIndex: existing.currentIndex,
+                finished: isFinished,
+              },
+              matchBoard: toPublicMatchBoard(meta, elapsedMs),
+              roomClosed: room.status !== "OPEN" && !isFinished,
+              leaderboard,
+            },
+            { headers: { "Cache-Control": "no-store" } }
+          );
+        }
+
+        return NextResponse.json(
+          {
+            room: matchRoomPayload,
+            participant: {
+              id: existing.id,
+              playerToken: existing.playerToken,
+              nickname: existing.nickname,
+              avatar: existing.avatar,
+              teamName: "",
+              score: existing.score,
+              durationMs: existing.durationMs,
+              correctCount: existing.correctCount,
+              currentIndex: existing.currentIndex,
+              finished: false,
+            },
+            matchBoard: toPublicMatchBoard(meta, elapsedMs),
+            roomClosed: false,
+          },
+          { headers: { "Cache-Control": "no-store" } }
+        );
+      }
+
+      if (!parsed.data.nickname) {
+        return NextResponse.json(
+          { error: "Phiên chơi trước không còn tồn tại, vui lòng nhập tên để vào lại." },
+          { status: 404 }
+        );
+      }
+
+      const fallbackJoinRate = checkRateLimit({
+        key: `game-join:${pinCode}:${ip}`,
+        limit: 80,
+        windowMs: 5 * 60 * 1000,
+      });
+      if (!fallbackJoinRate.allowed) {
+        return NextResponse.json(
+          {
+            error:
+              "Có quá nhiều lượt tham gia mới từ mạng này trong thời gian ngắn. Vui lòng đợi vài giây rồi thử lại.",
+          },
+          {
+            status: 429,
+            headers: { "Retry-After": String(fallbackJoinRate.retryAfterSeconds) },
+          }
+        );
+      }
+    }
+
+    if (room.status !== "OPEN") {
+      return NextResponse.json(
+        { error: "Phòng chơi hiện đã đóng, không thể tham gia thêm." },
+        { status: 403 }
+      );
+    }
+
+    const nickname = sanitizeNickname(parsed.data.nickname ?? "");
+    if (nickname.length < 2 || nickname.length > 25) {
+      return NextResponse.json(
+        { error: "Tên hiển thị cần dài từ 2 đến 25 ký tự." },
+        { status: 400 }
+      );
+    }
+
+    const participantCount = await prisma.gameParticipant.count({
+      where: { roomId: room.id },
+    });
+    if (participantCount >= MAX_PARTICIPANTS_PER_ROOM) {
+      return NextResponse.json(
+        { error: `Phòng chơi đã đạt tối đa ${MAX_PARTICIPANTS_PER_ROOM} lượt tham gia.` },
+        { status: 429 }
+      );
+    }
+
+    const activeUser = await getActiveApiUser();
+    const avatar = sanitizeAvatar(parsed.data.avatar);
+    const now = new Date();
+    const meta = createMatchBoardMeta(deckItems, pairCount);
+
+    const participant = await prisma.gameParticipant.create({
+      data: {
+        roomId: room.id,
+        playerToken: generatePlayerToken(),
+        userId: activeUser?.id ?? null,
+        nickname,
+        avatar,
+        teamName: "",
+        currentIndex: 0,
+        correctCount: 0,
+        durationMs: 0,
+        questionStartedAt: now,
+        metaJson: JSON.stringify(meta),
+      },
+    });
+
+    return NextResponse.json(
+      {
+        room: matchRoomPayload,
+        participant: {
+          id: participant.id,
+          playerToken: participant.playerToken,
+          nickname: participant.nickname,
+          avatar: participant.avatar,
+          teamName: "",
+          score: 0,
+          durationMs: 0,
+          correctCount: 0,
+          currentIndex: 0,
+          finished: false,
+        },
+        matchBoard: toPublicMatchBoard(meta, 0),
+        roomClosed: false,
+      },
+      { status: 201, headers: { "Cache-Control": "no-store" } }
     );
   }
 

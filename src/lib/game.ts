@@ -102,6 +102,8 @@ export interface LeaderboardEntry {
   teamName: string;
   score: number;
   correctCount: number;
+  durationMs: number;
+  wrongAttempts?: number;
   streak: number;
   bestStreak: number;
   currentIndex: number;
@@ -302,8 +304,68 @@ export function calculateGamePoints(params: {
 
 export async function getRoomLeaderboard(
   roomId: string,
-  limit = 50
+  limit = 50,
+  mode?: string
 ): Promise<LeaderboardEntry[]> {
+  if (mode === "MATCH_CARDS") {
+    const rows = await prisma.gameParticipant.findMany({
+      where: { roomId },
+      select: {
+        id: true,
+        nickname: true,
+        avatar: true,
+        teamName: true,
+        score: true,
+        correctCount: true,
+        durationMs: true,
+        streak: true,
+        bestStreak: true,
+        currentIndex: true,
+        finishedAt: true,
+        metaJson: true,
+        createdAt: true,
+      },
+    });
+
+    rows.sort((a, b) => {
+      const aDone = a.finishedAt !== null;
+      const bDone = b.finishedAt !== null;
+      if (aDone !== bDone) return aDone ? -1 : 1;
+      if (aDone && bDone) {
+        if (a.durationMs !== b.durationMs) return a.durationMs - b.durationMs;
+        return a.finishedAt!.getTime() - b.finishedAt!.getTime();
+      }
+      if (b.correctCount !== a.correctCount) return b.correctCount - a.correctCount;
+      return a.createdAt.getTime() - b.createdAt.getTime();
+    });
+
+    return rows.slice(0, limit).map((row) => {
+      let wrongAttempts = 0;
+      try {
+        const parsed = JSON.parse(row.metaJson) as { wrongAttempts?: unknown };
+        if (typeof parsed?.wrongAttempts === "number" && parsed.wrongAttempts >= 0) {
+          wrongAttempts = parsed.wrongAttempts;
+        }
+      } catch {
+        wrongAttempts = 0;
+      }
+      return {
+        id: row.id,
+        nickname: row.nickname,
+        avatar: row.avatar,
+        teamName: row.teamName,
+        score: row.score,
+        correctCount: row.correctCount,
+        durationMs: row.durationMs,
+        wrongAttempts,
+        streak: row.streak,
+        bestStreak: row.bestStreak,
+        currentIndex: row.currentIndex,
+        finished: Boolean(row.finishedAt),
+      };
+    });
+  }
+
   const rows = await prisma.gameParticipant.findMany({
     where: { roomId },
     orderBy: [{ score: "desc" }, { finishedAt: "asc" }, { createdAt: "asc" }],
@@ -315,6 +377,7 @@ export async function getRoomLeaderboard(
       teamName: true,
       score: true,
       correctCount: true,
+      durationMs: true,
       streak: true,
       bestStreak: true,
       currentIndex: true,
@@ -329,6 +392,7 @@ export async function getRoomLeaderboard(
     teamName: row.teamName,
     score: row.score,
     correctCount: row.correctCount,
+    durationMs: row.durationMs,
     streak: row.streak,
     bestStreak: row.bestStreak,
     currentIndex: row.currentIndex,

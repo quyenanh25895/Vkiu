@@ -21,6 +21,12 @@ import {
   generateUniquePinCode,
   normalizeTeamNames,
 } from "@/lib/game";
+import {
+  MAX_PAIR_DECK_ITEMS,
+  MIN_PAIR_DECK_ITEMS,
+  parsePairDeckItems,
+  sanitizePairItems,
+} from "@/lib/game-deck";
 
 // ============ ZOD SCHEMAS ============
 
@@ -1604,4 +1610,261 @@ export async function deleteGameRoom(formData: FormData) {
     redirect("/quan-tri/game");
   }
   return { ok: true, message: `Đã xóa phòng PIN ${existing.pinCode}.` };
+}
+
+// ============ KHO BỘ THẺ (GAMEDECK — FLASHCARDS & GHÉP ĐÔI) ============
+
+const gameDeckMetaSchema = z.object({
+  title: z.string().trim().min(2, "Tên bộ thẻ tối thiểu 2 ký tự.").max(160),
+  targetGrade: z
+    .enum(["", "6", "7", "8", "9", "10", "11", "12"])
+    .optional()
+    .default(""),
+  description: z.string().trim().max(320).optional().default(""),
+  isPublic: z.boolean().default(true),
+});
+
+function parseDeckItemsFromFormData(rawJson: FormDataEntryValue | null) {
+  if (typeof rawJson !== "string" || !rawJson.trim()) return [];
+  try {
+    const parsed = JSON.parse(rawJson);
+    if (!Array.isArray(parsed)) return [];
+    const candidates: Array<{
+      id?: string;
+      front: string;
+      back: string;
+      note?: string;
+    }> = [];
+    for (const row of parsed) {
+      if (!row || typeof row !== "object") continue;
+      const obj = row as Record<string, unknown>;
+      candidates.push({
+        id: typeof obj.id === "string" ? obj.id : undefined,
+        front: typeof obj.front === "string" ? obj.front : "",
+        back: typeof obj.back === "string" ? obj.back : "",
+        note: typeof obj.note === "string" ? obj.note : "",
+      });
+    }
+    return sanitizePairItems(candidates);
+  } catch {
+    return [];
+  }
+}
+
+export async function createGameDeck(formData: FormData) {
+  await requireTeacher();
+
+  const parsed = gameDeckMetaSchema.safeParse({
+    title: formData.get("title"),
+    targetGrade: formData.get("targetGrade") ?? "",
+    description: formData.get("description") ?? "",
+    isPublic: formData.get("isPublic") === "on" || formData.get("isPublic") === "true",
+  });
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Thông tin bộ thẻ chưa hợp lệ.",
+    };
+  }
+
+  const items = parseDeckItemsFromFormData(formData.get("itemsJson"));
+  if (items.length < MIN_PAIR_DECK_ITEMS) {
+    return {
+      ok: false,
+      error: `Bộ thẻ cần ít nhất ${MIN_PAIR_DECK_ITEMS} cặp thẻ hợp lệ (có đủ Mặt trước và Mặt sau).`,
+    };
+  }
+  if (items.length > MAX_PAIR_DECK_ITEMS) {
+    return {
+      ok: false,
+      error: `Bộ thẻ tối đa ${MAX_PAIR_DECK_ITEMS} cặp thẻ.`,
+    };
+  }
+
+  await prisma.gameDeck.create({
+    data: {
+      title: parsed.data.title,
+      deckType: "PAIR",
+      targetGrade: parsed.data.targetGrade,
+      description: parsed.data.description,
+      isPublic: parsed.data.isPublic,
+      itemsJson: JSON.stringify(items),
+    },
+  });
+
+  revalidatePath("/quan-tri/game");
+  revalidatePath("/choi");
+  return {
+    ok: true,
+    message: `Đã tạo bộ thẻ "${parsed.data.title}" (${items.length} cặp thẻ)!`,
+  };
+}
+
+export async function updateGameDeck(formData: FormData) {
+  await requireTeacher();
+
+  const id = idSchema.safeParse(formData.get("id"));
+  if (!id.success) return { ok: false, error: "Không xác định được bộ thẻ." };
+
+  const parsed = gameDeckMetaSchema.safeParse({
+    title: formData.get("title"),
+    targetGrade: formData.get("targetGrade") ?? "",
+    description: formData.get("description") ?? "",
+    isPublic: formData.get("isPublic") === "on" || formData.get("isPublic") === "true",
+  });
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Thông tin bộ thẻ chưa hợp lệ.",
+    };
+  }
+
+  const items = parseDeckItemsFromFormData(formData.get("itemsJson"));
+  if (items.length < MIN_PAIR_DECK_ITEMS) {
+    return {
+      ok: false,
+      error: `Bộ thẻ cần ít nhất ${MIN_PAIR_DECK_ITEMS} cặp thẻ hợp lệ.`,
+    };
+  }
+
+  const existing = await prisma.gameDeck.findUnique({
+    where: { id: id.data },
+    select: { id: true, deckType: true },
+  });
+  if (!existing || existing.deckType !== "PAIR") {
+    return { ok: false, error: "Bộ thẻ không tồn tại hoặc không thuộc loại cặp thẻ." };
+  }
+
+  await prisma.gameDeck.update({
+    where: { id: existing.id },
+    data: {
+      title: parsed.data.title,
+      targetGrade: parsed.data.targetGrade,
+      description: parsed.data.description,
+      isPublic: parsed.data.isPublic,
+      itemsJson: JSON.stringify(items),
+    },
+  });
+
+  revalidatePath("/quan-tri/game");
+  revalidatePath("/choi");
+  revalidatePath(`/choi/the-nho/${existing.id}`);
+  return {
+    ok: true,
+    message: `Đã lưu cập nhật bộ thẻ "${parsed.data.title}" (${items.length} cặp)!`,
+  };
+}
+
+export async function toggleGameDeckPublic(formData: FormData) {
+  await requireTeacher();
+
+  const parsed = z
+    .object({
+      id: z.string().trim().min(1),
+      isPublic: z.enum(["true", "false"]),
+    })
+    .safeParse({
+      id: formData.get("id"),
+      isPublic: formData.get("isPublic"),
+    });
+  if (!parsed.success) {
+    return { ok: false, error: "Yêu cầu không hợp lệ." };
+  }
+
+  const nextPublic = parsed.data.isPublic === "true";
+  const existing = await prisma.gameDeck.findUnique({
+    where: { id: parsed.data.id },
+    select: { id: true, title: true },
+  });
+  if (!existing) return { ok: false, error: "Không tìm thấy bộ thẻ." };
+
+  await prisma.gameDeck.update({
+    where: { id: existing.id },
+    data: { isPublic: nextPublic },
+  });
+
+  revalidatePath("/quan-tri/game");
+  revalidatePath("/choi");
+  revalidatePath(`/choi/the-nho/${existing.id}`);
+  return {
+    ok: true,
+    message: nextPublic
+      ? `Đã công khai Flashcards "${existing.title}" trên trang /choi!`
+      : `Đã ẩn bộ thẻ "${existing.title}" khỏi mục Flashcards công khai.`,
+  };
+}
+
+export async function deleteGameDeck(formData: FormData) {
+  await requireTeacher();
+
+  const id = idSchema.safeParse(formData.get("id"));
+  if (!id.success) return { ok: false, error: "Không xác định được bộ thẻ." };
+
+  const existing = await prisma.gameDeck.findUnique({
+    where: { id: id.data },
+    select: { id: true, title: true },
+  });
+  if (!existing) {
+    return { ok: false, error: "Bộ thẻ không tồn tại hoặc đã bị xóa." };
+  }
+
+  await prisma.gameDeck.delete({ where: { id: existing.id } });
+
+  revalidatePath("/quan-tri/game");
+  revalidatePath("/choi");
+  revalidatePath(`/choi/the-nho/${existing.id}`);
+  return { ok: true, message: `Đã xóa bộ thẻ "${existing.title}".` };
+}
+
+const createDeckRoomSchema = z.object({
+  deckId: z.string().trim().min(1),
+  title: z.string().trim().max(180).optional().default(""),
+  pairCount: z.coerce.number().int().min(4).max(10).optional().default(8),
+});
+
+export async function createDeckGameRoom(formData: FormData) {
+  await requireTeacher();
+
+  const parsed = createDeckRoomSchema.safeParse({
+    deckId: formData.get("deckId"),
+    title: formData.get("title") ?? "",
+    pairCount: formData.get("pairCount") ?? 8,
+  });
+  if (!parsed.success) {
+    redirect("/quan-tri/game?tab=decks&error=invalid");
+  }
+
+  const deck = await prisma.gameDeck.findUnique({
+    where: { id: parsed.data.deckId },
+    select: { id: true, title: true, deckType: true, itemsJson: true },
+  });
+  if (!deck || deck.deckType !== "PAIR") {
+    redirect("/quan-tri/game?tab=decks&error=not_found");
+  }
+
+  const items = parsePairDeckItems(deck.itemsJson);
+  if (items.length < MIN_PAIR_DECK_ITEMS) {
+    redirect("/quan-tri/game?tab=decks&error=too_few_cards");
+  }
+
+  const effectivePairCount = Math.max(
+    MIN_PAIR_DECK_ITEMS,
+    Math.min(parsed.data.pairCount, items.length, 10)
+  );
+
+  const pinCode = await generateUniquePinCode();
+  await prisma.gameRoom.create({
+    data: {
+      pinCode,
+      mode: "MATCH_CARDS",
+      deckId: deck.id,
+      title: parsed.data.title || deck.title,
+      status: "OPEN",
+      secondsPerQuestion: 0,
+      configJson: JSON.stringify({ pairCount: effectivePairCount }),
+    },
+  });
+
+  revalidatePath("/quan-tri/game");
+  redirect(`/quan-tri/game/${pinCode}`);
 }

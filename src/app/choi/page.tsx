@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { parsePairDeckItems } from "@/lib/game-deck";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { PinEntryForm } from "@/components/PinEntryForm";
@@ -50,22 +51,15 @@ export default async function PlayLobbyPage({
     },
   });
 
-  const deckCards = publicFlashcardDecks.map((d) => {
-    let itemCount = 0;
-    try {
-      const parsed = JSON.parse(d.itemsJson);
-      if (Array.isArray(parsed)) itemCount = parsed.length;
-    } catch {
-      itemCount = 0;
-    }
-    return {
+  const deckCards = publicFlashcardDecks
+    .map((d) => ({
       id: d.id,
       title: d.title,
       targetGrade: d.targetGrade,
       description: d.description,
-      itemCount,
-    };
-  });
+      itemCount: parsePairDeckItems(d.itemsJson).length,
+    }))
+    .filter((d) => d.itemCount > 0);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -85,7 +79,8 @@ export default async function PlayLobbyPage({
               </h1>
               <p className="mt-2 text-sm text-[#57534E]">
                 Nhập mã PIN 6 chữ số do giáo viên chiếu trên lớp — hệ thống tự nhận diện chế độ{" "}
-                <strong>Đấu trường Cá nhân</strong> hay <strong>Đấu tổ / Chia đội</strong>.
+                <strong>Đấu trường Cá nhân</strong>, <strong>Đấu tổ / Chia đội</strong> hay{" "}
+                <strong>Ghép đôi Thần tốc</strong>.
               </p>
             </div>
 
@@ -164,15 +159,15 @@ export default async function PlayLobbyPage({
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#9A6B2F]/15 text-[#9A6B2F]">
                 <Trophy className="h-4 w-4" />
               </span>
-              <span className="rounded-full bg-[#FAF5EA] px-2.5 py-0.5 text-[10px] font-bold text-[#8F2D22]">
-                Sắp mở rộng
+              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                Mới ra mắt
               </span>
             </div>
             <h2 className="font-display mt-3 text-base font-bold text-[#1C1917]">
-              Ghép đôi • Điền thơ • Triệu phú
+              Ghép đôi Thần tốc &amp; Flashcards
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
-              Sẽ tự động xuất hiện ngay tại mã PIN 6 số này khi giáo viên mở phòng chế độ mới.
+              Đua tốc độ ghép cặp tác phẩm – tác giả tính giây theo mã PIN 6 số và tự lật thẻ 2 mặt ôn thi ngay bên dưới.
             </p>
           </div>
         </section>
@@ -217,14 +212,15 @@ export default async function PlayLobbyPage({
           {deckCards.length > 0 ? (
             <div className="mt-5 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
               {deckCards.map((deck) => (
-                <div
+                <Link
                   key={deck.id}
-                  className="flex flex-col justify-between rounded-2xl border border-[#E5DCCB] bg-[#FFFDF9] p-4"
+                  href={`/choi/the-nho/${deck.id}`}
+                  className="group flex min-w-0 flex-col justify-between rounded-2xl border border-[#E5DCCB] bg-[#FFFDF9] p-4 transition-all hover:-translate-y-0.5 hover:border-[#244F44]/50 hover:shadow-sm"
                 >
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="inline-flex items-center gap-1 font-bold text-[#244F44]">
-                        <BookOpen className="h-3.5 w-3.5" />
+                        <BookOpen className="h-3.5 w-3.5 shrink-0" />
                         {deck.itemCount} thẻ
                       </span>
                       {deck.targetGrade && (
@@ -233,19 +229,19 @@ export default async function PlayLobbyPage({
                         </span>
                       )}
                     </div>
-                    <h3 className="font-display mt-2 text-base font-bold text-[#1C1917]">
+                    <h3 className="font-display mt-2 break-words text-base font-bold text-[#1C1917] group-hover:text-[#8F2D22]">
                       {deck.title}
                     </h3>
                     {deck.description && (
-                      <p className="mt-1 line-clamp-2 text-xs text-[#57534E]">
+                      <p className="mt-1 line-clamp-2 break-words text-xs text-[#57534E]">
                         {deck.description}
                       </p>
                     )}
                   </div>
-                  <p className="mt-3 text-[11px] font-semibold text-[#8F2D22]">
-                    Sắp mở tính năng lật thẻ ôn nhanh
+                  <p className="mt-3 text-xs font-bold text-[#244F44] group-hover:text-[#8F2D22]">
+                    Bắt đầu lật thẻ ôn nhanh →
                   </p>
-                </div>
+                </Link>
               ))}
             </div>
           ) : (
