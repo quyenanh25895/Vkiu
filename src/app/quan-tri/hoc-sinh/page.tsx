@@ -43,7 +43,7 @@ export default async function AdminStudentsPage() {
 
       {/* Form tạo nhóm lớp & tạo học sinh */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs">
+        <section className="min-w-0 rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs">
           <h2 className="font-literary flex items-center gap-2 text-lg font-bold text-[#1F2421]">
             <UserPlus className="h-5 w-5 text-[#9B3B2E]" />
             Tạo tài khoản học sinh mới
@@ -61,13 +61,13 @@ export default async function AdminStudentsPage() {
                 name="fullName"
                 required
                 placeholder="Họ và tên học sinh *"
-                className="rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm"
               />
               <input
                 name="username"
                 required
                 placeholder="Tên đăng nhập (vd: hs_lananh) *"
-                className="rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm"
               />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -76,11 +76,11 @@ export default async function AdminStudentsPage() {
                 required
                 defaultValue="123456"
                 placeholder="Mật khẩu ban đầu *"
-                className="rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm"
               />
               <select
                 name="classGroupId"
-                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm"
+                className="w-full min-w-0 max-w-full rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm"
               >
                 <option value="">-- Chưa phân lớp --</option>
                 {classGroups.map((cg) => (
@@ -107,7 +107,7 @@ export default async function AdminStudentsPage() {
           </AdminActionForm>
         </section>
 
-        <section className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs">
+        <section className="min-w-0 rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs">
           <h2 className="font-literary text-lg font-bold text-[#1F2421]">
             Quản lý Khối lớp & Mã lớp (VD: 12-A, 12-B)
           </h2>
@@ -124,7 +124,7 @@ export default async function AdminStudentsPage() {
                 name="gradeLevel"
                 required
                 defaultValue="12"
-                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm font-medium"
+                className="w-full min-w-0 max-w-full rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm font-medium"
               >
                 {GRADE_LEVELS.map((g) => (
                   <option key={g} value={g}>
@@ -136,12 +136,12 @@ export default async function AdminStudentsPage() {
                 name="classCode"
                 required
                 placeholder="Mã lớp (VD: 12-A) *"
-                className="rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm font-semibold"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm font-semibold"
               />
               <input
                 name="schedule"
                 placeholder="Lịch học (T2 & T6)"
-                className="rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm"
               />
             </div>
             <div className="grid gap-2.5 sm:grid-cols-2">
@@ -149,12 +149,12 @@ export default async function AdminStudentsPage() {
                 name="name"
                 required
                 placeholder="Tên lớp đầy đủ (VD: Lớp 12-A — Ôn thi THPT) *"
-                className="rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm"
               />
               <input
                 name="description"
                 placeholder="Mô tả ngắn về lớp học"
-                className="rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm"
               />
             </div>
             <button
@@ -168,8 +168,8 @@ export default async function AdminStudentsPage() {
 
           <ul className="mt-4 divide-y divide-[#F0E9DE]">
             {classGroups.map((cg) => (
-              <li key={cg.id} className="flex items-center justify-between py-2.5 text-sm">
-                <div className="flex flex-wrap items-center gap-1.5">
+              <li key={cg.id} className="flex items-center justify-between gap-2 py-2.5 text-sm">
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                   {cg.classCode && (
                     <span className="rounded-md bg-[#9B3B2E] px-2 py-0.5 text-xs font-bold text-white">
                       {cg.classCode}
@@ -189,6 +189,7 @@ export default async function AdminStudentsPage() {
                   action={deleteClassGroup}
                   successMessage="Đã xóa lớp học."
                   pendingMessage="Đang xóa lớp..."
+                  className="shrink-0"
                 >
                   <input type="hidden" name="id" value={cg.id} />
                   <ConfirmSubmitButton

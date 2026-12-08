@@ -153,25 +153,25 @@ export function EditableQuestionCard({
                 value={optionA}
                 onChange={(e) => setOptionA(e.target.value)}
                 placeholder="Đáp án A"
-                className="rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm"
               />
               <input
                 value={optionB}
                 onChange={(e) => setOptionB(e.target.value)}
                 placeholder="Đáp án B"
-                className="rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm"
               />
               <input
                 value={optionC}
                 onChange={(e) => setOptionC(e.target.value)}
                 placeholder="Đáp án C"
-                className="rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm"
               />
               <input
                 value={optionD}
                 onChange={(e) => setOptionD(e.target.value)}
                 placeholder="Đáp án D"
-                className="rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm"
               />
             </div>
             <div className="flex items-center gap-2 text-xs">
@@ -230,37 +230,24 @@ export function EditableQuestionCard({
   }
 
   return (
-    <div className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-md bg-[#F3ECE1] px-2 py-0.5 text-xs font-bold text-[#9B3B2E]">
-              Câu {displayNumber}
-            </span>
-            <span
-              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                question.questionType === "ESSAY"
-                  ? "bg-amber-100 text-amber-900"
-                  : "bg-[#EDF5F2] text-[#2F5D50]"
-              }`}
-            >
-              {question.questionType === "ESSAY" ? "Tự luận / Đọc hiểu" : "Trắc nghiệm"}
-            </span>
-            <span className="text-xs font-semibold text-[#6B635B]">
-              ({question.maxScore} điểm)
-            </span>
-          </div>
-          <div className="mt-2 text-sm">
-            <MarkdownRenderer content={question.contentMarkdown} />
-          </div>
-          {question.imageUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={question.imageUrl}
-              alt={`Minh họa câu ${displayNumber}`}
-              className="mt-2 max-h-48 rounded-xl border border-[#E8E1D5] object-contain"
-            />
-          )}
+    <div className="min-w-0 rounded-2xl border border-[#E8E1D5] bg-white p-4 shadow-xs sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="rounded-md bg-[#F3ECE1] px-2 py-0.5 text-xs font-bold text-[#9B3B2E]">
+            Câu {displayNumber}
+          </span>
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+              question.questionType === "ESSAY"
+                ? "bg-amber-100 text-amber-900"
+                : "bg-[#EDF5F2] text-[#2F5D50]"
+            }`}
+          >
+            {question.questionType === "ESSAY" ? "Tự luận / Đọc hiểu" : "Trắc nghiệm"}
+          </span>
+          <span className="text-xs font-semibold text-[#6B635B]">
+            ({question.maxScore} điểm)
+          </span>
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
@@ -298,6 +285,18 @@ export function EditableQuestionCard({
         </div>
       </div>
 
+      <div className="mt-2.5 min-w-0 text-sm break-words">
+        <MarkdownRenderer content={question.contentMarkdown} />
+      </div>
+      {question.imageUrl && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={question.imageUrl}
+          alt={`Minh họa câu ${displayNumber}`}
+          className="mt-2 max-h-48 max-w-full rounded-xl border border-[#E8E1D5] object-contain"
+        />
+      )}
+
       {question.questionType === "MCQ" && (
         <div className="mt-3 grid gap-2 sm:grid-cols-2 text-sm">
           {[
@@ -308,7 +307,7 @@ export function EditableQuestionCard({
           ].map((opt) => (
             <div
               key={opt.key}
-              className={`rounded-xl border px-3 py-2 ${
+              className={`min-w-0 break-words rounded-xl border px-3 py-2 ${
                 question.correctOption === opt.key
                   ? "border-[#2F5D50] bg-[#EDF5F2] font-semibold text-[#1F2421]"
                   : "border-[#EFE8DD] bg-[#FAF7F2] text-[#4A433C]"

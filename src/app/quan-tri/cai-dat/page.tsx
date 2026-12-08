@@ -34,7 +34,7 @@ export default async function AdminSettingsPage() {
           className="mt-4 space-y-4"
         >
           <div className="grid gap-3 sm:grid-cols-2">
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-[#4A433C]">
                 Tên thương hiệu lớp học *
               </label>
@@ -42,10 +42,10 @@ export default async function AdminSettingsPage() {
                 name="brandName"
                 required
                 defaultValue={settings.brandName}
-                className="mt-1 w-full rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
+                className="mt-1 w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-[#4A433C]">
                 Tên giáo viên *
               </label>
@@ -53,7 +53,7 @@ export default async function AdminSettingsPage() {
                 name="teacherName"
                 required
                 defaultValue={settings.teacherName}
-                className="mt-1 w-full rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
+                className="mt-1 w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
               />
             </div>
           </div>
@@ -70,17 +70,17 @@ export default async function AdminSettingsPage() {
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-[#4A433C]">
                 Số điện thoại / Zalo
               </label>
               <input
                 name="teacherPhone"
                 defaultValue={settings.teacherPhone}
-                className="mt-1 w-full rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
+                className="mt-1 w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-[#4A433C]">
                 Email liên hệ
               </label>
@@ -88,17 +88,17 @@ export default async function AdminSettingsPage() {
                 name="teacherEmail"
                 type="email"
                 defaultValue={settings.teacherEmail}
-                className="mt-1 w-full rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
+                className="mt-1 w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-[#4A433C]">
                 Địa điểm / Hình thức lớp
               </label>
               <input
                 name="teacherLocation"
                 defaultValue={settings.teacherLocation}
-                className="mt-1 w-full rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
+                className="mt-1 w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
               />
             </div>
           </div>

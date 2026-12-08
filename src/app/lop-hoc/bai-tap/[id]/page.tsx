@@ -183,7 +183,7 @@ export default async function QuizTakePage({
                   {sub.teacherFeedback && (
                     <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-[#E5DCCB] bg-[#F7F1E5] p-3 text-xs leading-relaxed text-[#292524]">
                       <MessageSquareQuote className="mt-0.5 h-4 w-4 shrink-0 text-[#8F2D22]" aria-hidden="true" />
-                      <div>
+                      <div className="min-w-0 flex-1 break-words">
                         <span className="font-bold text-[#8F2D22]">Nhận xét của cô:</span>{" "}
                         {sub.teacherFeedback}
                       </div>

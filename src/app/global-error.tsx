@@ -52,7 +52,7 @@ export default function GlobalError({
               Mã lỗi: {error.digest}
             </p>
           )}
-          <div style={{ marginTop: "20px", display: "flex", gap: "10px", justifyContent: "center" }}>
+          <div style={{ marginTop: "20px", display: "flex", flexWrap: "wrap", gap: "10px", justifyContent: "center" }}>
             <button
               type="button"
               onClick={() => reset()}

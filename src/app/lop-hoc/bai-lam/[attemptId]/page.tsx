@@ -180,9 +180,9 @@ export default async function StudentAttemptReviewPage({
 
         {/* Nhận xét chung của giáo viên */}
         {attempt.teacherFeedback && (
-          <section className="flex items-start gap-3 rounded-2xl border border-[#9B3B2E]/25 bg-[#FFFDF9] p-5 shadow-xs">
+          <section className="flex items-start gap-3 rounded-2xl border border-[#9B3B2E]/25 bg-[#FFFDF9] p-4 shadow-xs sm:p-5">
             <MessageSquareQuote className="mt-0.5 h-6 w-6 shrink-0 text-[#9B3B2E]" />
-            <div>
+            <div className="min-w-0 flex-1">
               <h2 className="font-literary text-base font-bold text-[#9B3B2E]">
                 Nhận xét chung của giáo viên
               </h2>
@@ -213,12 +213,12 @@ export default async function StudentAttemptReviewPage({
               key={gIdx}
               className={`space-y-4 ${
                 group.sectionTitle || group.sectionPassage
-                  ? "rounded-3xl border-2 border-[#D8CEC0] bg-[#FFFDF9] p-4 sm:p-5"
+                  ? "rounded-3xl border-2 border-[#D8CEC0] bg-[#FFFDF9] p-3 sm:p-5"
                   : ""
               }`}
             >
               {(group.sectionTitle || group.sectionPassage) && (
-                <div className="rounded-2xl border border-[#EFE8DD] bg-[#FAF3E9] p-4">
+                <div className="rounded-2xl border border-[#EFE8DD] bg-[#FAF3E9] p-3.5 sm:p-4">
                   {group.sectionTitle && (
                     <h2 className="font-literary flex items-center gap-2 text-base font-bold text-[#9B3B2E]">
                       <BookOpenText className="h-4 w-4 shrink-0" />
@@ -243,7 +243,7 @@ export default async function StudentAttemptReviewPage({
                 return (
                   <section
                     key={q.id}
-                    className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs"
+                    className="rounded-2xl border border-[#E8E1D5] bg-white p-3.5 shadow-xs sm:p-5"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
@@ -353,7 +353,7 @@ export default async function StudentAttemptReviewPage({
                                     <img
                                       src={src}
                                       alt={`Ảnh bài làm câu ${globalIndex + 1} trang ${imgIdx + 1}`}
-                                      className="max-h-96 rounded-xl border border-[#D8CEC0] object-contain"
+                                      className="max-h-96 max-w-full rounded-xl border border-[#D8CEC0] object-contain"
                                     />
                                   </div>
                                 ))}

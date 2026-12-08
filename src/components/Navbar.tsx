@@ -95,7 +95,7 @@ export async function Navbar() {
                 className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#244F44] px-2.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1B3D34] sm:px-3.5 sm:text-sm"
               >
                 <GraduationCap className="h-4 w-4 shrink-0" />
-                <span className="hidden min-[420px]:inline">Lớp học</span>
+                <span className="hidden sm:inline">Lớp học</span>
               </Link>
               {user.role === "TEACHER" && (
                 <Link

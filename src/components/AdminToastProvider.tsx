@@ -98,7 +98,7 @@ export function AdminToastProvider({
       {toasts.length > 0 && (
         <div
           aria-label="Thông báo quản trị"
-          className="pointer-events-none fixed bottom-4 left-4 right-4 z-50 flex flex-col gap-2 sm:left-auto sm:right-5 sm:bottom-5 sm:w-96"
+          className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 right-4 z-50 flex flex-col gap-2 sm:left-auto sm:right-5 sm:bottom-5 sm:w-96"
         >
           {toasts.map((toast) => {
             const isError = toast.type === "error";

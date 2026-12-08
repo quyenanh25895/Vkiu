@@ -52,7 +52,7 @@ export function ExistingQuizRoomForm({
     <form action={createGameRoom} className="mt-4 space-y-4">
       <input type="hidden" name="mode" value={mode} />
 
-      <div>
+      <div className="min-w-0">
         <label
           htmlFor="existing-quiz-id"
           className="block text-xs font-semibold text-[#3A332C]"
@@ -63,7 +63,7 @@ export function ExistingQuizRoomForm({
           id="existing-quiz-id"
           name="quizId"
           required
-          className="mt-1.5 w-full rounded-xl border border-[#D8CCB8] bg-[#FFFDF9] px-3 py-2.5 text-sm text-[#1C1917] focus:border-[#244F44] focus:outline-none"
+          className="mt-1.5 w-full min-w-0 max-w-full rounded-xl border border-[#D8CCB8] bg-[#FFFDF9] px-3 py-2.5 text-sm text-[#1C1917] focus:border-[#244F44] focus:outline-none"
         >
           {quizzes.map((q) => (
             <option key={q.id} value={q.id}>
@@ -92,7 +92,7 @@ export function ExistingQuizRoomForm({
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <div>
+        <div className="min-w-0">
           <label
             htmlFor="room-seconds"
             className="block text-xs font-semibold text-[#3A332C]"
@@ -103,7 +103,7 @@ export function ExistingQuizRoomForm({
             id="room-seconds"
             name="secondsPerQuestion"
             defaultValue="25"
-            className="mt-1.5 w-full rounded-xl border border-[#D8CCB8] bg-[#FFFDF9] px-3 py-2.5 text-sm text-[#1C1917] focus:border-[#244F44] focus:outline-none"
+            className="mt-1.5 w-full min-w-0 max-w-full rounded-xl border border-[#D8CCB8] bg-[#FFFDF9] px-3 py-2.5 text-sm text-[#1C1917] focus:border-[#244F44] focus:outline-none"
           >
             <option value="15">15 giây (Tốc độ cao)</option>
             <option value="20">20 giây (Nhanh)</option>
@@ -114,7 +114,7 @@ export function ExistingQuizRoomForm({
           </select>
         </div>
 
-        <div>
+        <div className="min-w-0">
           <span className="block text-xs font-semibold text-[#3A332C]">
             Chế độ phòng chơi
           </span>

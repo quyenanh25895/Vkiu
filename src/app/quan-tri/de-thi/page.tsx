@@ -90,18 +90,18 @@ export default async function AdminQuizzesPage() {
             name="title"
             required
             placeholder="Tên đề luyện tập (VD: Đề Đọc hiểu & Nghị luận văn học số 01) *"
-            className="rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm sm:col-span-2"
+            className="w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm sm:col-span-2"
           />
           <select
             name="examType"
             defaultValue="ESSAY"
-            className="rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm font-medium sm:col-span-2"
+            className="w-full min-w-0 max-w-full rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm font-medium sm:col-span-2"
           >
             <option value="ESSAY">Đề Đọc hiểu / Tự luận Ngữ văn</option>
             <option value="MIXED">Đề Kết hợp (Đọc hiểu Tự luận + Trắc nghiệm)</option>
             <option value="MCQ">Đề chỉ Trắc nghiệm (A-D)</option>
           </select>
-          <div className="sm:col-span-2">
+          <div className="min-w-0 sm:col-span-2">
             <ClassTargetSelector
               classGroups={classGroupOptions}
               courses={courseOptions}
@@ -111,16 +111,16 @@ export default async function AdminQuizzesPage() {
             name="description"
             rows={2}
             placeholder="Mô tả hoặc lưu ý cho học sinh trước khi làm bài"
-            className="rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm sm:col-span-2"
+            className="w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm sm:col-span-2"
           />
           <textarea
             name="passageMarkdown"
             rows={4}
             placeholder="Ngữ liệu Đọc hiểu chung cho cả đề (dán đoạn thơ, văn bản đọc hiểu... — có thể để trống hoặc sửa sau)"
-            className="rounded-xl border border-[#D8CEC0] bg-[#FAF7F2] px-3 py-2 text-sm sm:col-span-2"
+            className="w-full min-w-0 rounded-xl border border-[#D8CEC0] bg-[#FAF7F2] px-3 py-2 text-sm sm:col-span-2"
           />
-          <div className="grid grid-cols-2 gap-2 sm:col-span-2">
-            <div>
+          <div className="grid min-w-0 grid-cols-2 gap-2 sm:col-span-2">
+            <div className="min-w-0">
               <label className="block text-[11px] font-medium text-[#6B635B]">
                 Thời gian (phút)
               </label>
@@ -129,10 +129,10 @@ export default async function AdminQuizzesPage() {
                 type="number"
                 min={1}
                 defaultValue={45}
-                className="mt-0.5 w-full rounded-xl border border-[#D8CEC0] px-3 py-1.5 text-sm"
+                className="mt-0.5 w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3 py-1.5 text-sm"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="block text-[11px] font-medium text-[#6B635B]">
                 Số lần làm tối đa
               </label>
@@ -141,38 +141,38 @@ export default async function AdminQuizzesPage() {
                 type="number"
                 min={1}
                 defaultValue={3}
-                className="mt-0.5 w-full rounded-xl border border-[#D8CEC0] px-3 py-1.5 text-sm"
+                className="mt-0.5 w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3 py-1.5 text-sm"
               />
             </div>
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="block text-[11px] font-medium text-[#6B635B]">
               Thời điểm mở đề (tùy chọn)
             </label>
             <input
               name="openAt"
               type="datetime-local"
-              className="mt-0.5 w-full rounded-xl border border-[#D8CEC0] px-3 py-1.5 text-sm"
+              className="mt-0.5 w-full min-w-0 max-w-full rounded-xl border border-[#D8CEC0] px-3 py-1.5 text-sm"
             />
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="block text-[11px] font-medium text-[#6B635B]">
               Thời điểm đóng đề (tùy chọn)
             </label>
             <input
               name="closeAt"
               type="datetime-local"
-              className="mt-0.5 w-full rounded-xl border border-[#D8CEC0] px-3 py-1.5 text-sm"
+              className="mt-0.5 w-full min-w-0 max-w-full rounded-xl border border-[#D8CEC0] px-3 py-1.5 text-sm"
             />
           </div>
-          <div className="sm:col-span-2">
+          <div className="min-w-0 sm:col-span-2">
             <label className="block text-[11px] font-medium text-[#6B635B]">
               Chế độ công bố đáp án & Hướng dẫn chấm (barem)
             </label>
             <select
               name="answerRevealMode"
               defaultValue="AUTO"
-              className="mt-0.5 w-full rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm"
+              className="mt-0.5 w-full min-w-0 max-w-full rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm"
             >
               {Object.entries(ANSWER_REVEAL_LABELS).map(([val, label]) => (
                 <option key={val} value={val}>
@@ -197,17 +197,17 @@ export default async function AdminQuizzesPage() {
         {quizzes.map((quiz) => (
           <article
             key={quiz.id}
-            className="flex flex-col justify-between rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs"
+            className="flex min-w-0 flex-col justify-between rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs"
           >
-            <div>
+            <div className="min-w-0">
               {quiz.course && (
-                <span className="text-xs font-semibold text-[#2F5D50]">{quiz.course.title}</span>
+                <span className="break-words text-xs font-semibold text-[#2F5D50]">{quiz.course.title}</span>
               )}
-              <h3 className="font-literary mt-1 text-lg font-bold text-[#1F2421]">
+              <h3 className="font-literary mt-1 break-words text-lg font-bold text-[#1F2421]">
                 {quiz.title}
               </h3>
               {quiz.description && (
-                <p className="mt-1.5 text-sm text-[#544C44]">{quiz.description}</p>
+                <p className="mt-1.5 break-words text-sm text-[#544C44]">{quiz.description}</p>
               )}
               <div className="mt-3 flex flex-wrap gap-2 text-xs text-[#6B635B]">
                 {quiz.isGameOnly && (

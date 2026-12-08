@@ -71,18 +71,20 @@ function PublishSubmitButtons({
       <button
         type="submit"
         disabled={pending}
-        className="inline-flex min-h-[46px] cursor-pointer items-center gap-2 rounded-xl bg-[#8F2D22] px-6 py-3 text-sm font-semibold text-[#FFFDF9] shadow-xs transition-colors hover:bg-[#732219] disabled:cursor-not-allowed disabled:opacity-60"
+        className="inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#8F2D22] px-5 py-3 text-center text-sm font-semibold text-[#FFFDF9] shadow-xs transition-colors hover:bg-[#732219] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:px-6"
       >
         {pending ? (
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
         ) : (
-          <Save className="h-4 w-4" aria-hidden="true" />
+          <Save className="h-4 w-4 shrink-0" aria-hidden="true" />
         )}
-        {pending
-          ? "Đang lưu & công bố điểm..."
-          : isPublished
-          ? "Cập nhật điểm & Nhận xét đã công bố"
-          : "Duyệt & Công bố điểm cho học sinh"}
+        <span>
+          {pending
+            ? "Đang lưu & công bố điểm..."
+            : isPublished
+            ? "Cập nhật điểm & Nhận xét đã công bố"
+            : "Duyệt & Công bố điểm cho học sinh"}
+        </span>
       </button>
       {nextPendingStudentName && (
         <button
@@ -90,10 +92,10 @@ function PublishSubmitButtons({
           name="goNext"
           value="1"
           disabled={pending}
-          className="inline-flex min-h-[46px] cursor-pointer items-center gap-2 rounded-xl bg-[#244F44] px-5 py-3 text-sm font-semibold text-[#FFFDF9] shadow-xs transition-colors hover:bg-[#1B3D34] disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#244F44] px-5 py-3 text-center text-sm font-semibold text-[#FFFDF9] shadow-xs transition-colors hover:bg-[#1B3D34] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
         >
-          <span>Duyệt, Công bố & Chấm tiếp ({nextPendingStudentName})</span>
-          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          <span className="min-w-0 break-words">Duyệt, Công bố & Chấm tiếp ({nextPendingStudentName})</span>
+          <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
         </button>
       )}
     </div>
@@ -355,7 +357,7 @@ export function TeacherGradingForm({
             key={gIdx}
             className={`space-y-4 ${
               group.sectionTitle || group.sectionPassage
-                ? "rounded-3xl border-2 border-[#D8CEC0] bg-[#FFFDF9] p-4 sm:p-5"
+                ? "rounded-3xl border-2 border-[#D8CEC0] bg-[#FFFDF9] p-3 sm:p-5"
                 : ""
             }`}
           >
@@ -381,7 +383,7 @@ export function TeacherGradingForm({
               return (
                 <section
                   key={q.id}
-                  className="editorial-card rounded-2xl p-5"
+                  className="editorial-card rounded-2xl p-3.5 sm:p-5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
@@ -436,10 +438,10 @@ export function TeacherGradingForm({
                                   href={essayAns.fileUrl}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#244F44] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1B3D34]"
+                                  className="inline-flex max-w-full items-center gap-1.5 break-all rounded-lg bg-[#244F44] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1B3D34]"
                                 >
-                                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                                  Mở file bài làm: {essayAns.fileName || "Xem trên Google Drive"}
+                                  <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                  <span>Mở file bài làm: {essayAns.fileName || "Xem trên Google Drive"}</span>
                                 </a>
                                 {driveId && (
                                   <iframe
@@ -469,7 +471,7 @@ export function TeacherGradingForm({
                                   <img
                                     src={src}
                                     alt={`Bài viết tay câu ${globalIndex + 1} trang ${imgIdx + 1}`}
-                                    className="max-h-[500px] rounded-xl border border-[#D8CEC0] object-contain"
+                                    className="max-h-[500px] max-w-full rounded-xl border border-[#D8CEC0] object-contain"
                                   />
                                 </div>
                               ))}
@@ -541,7 +543,7 @@ export function TeacherGradingForm({
                       )}
 
                       <div className="grid gap-3 rounded-xl border border-[#E4DBCE] bg-[#FFFDF9] p-3.5 sm:grid-cols-4">
-                        <div>
+                        <div className="min-w-0">
                           <label className="block text-xs font-bold text-[#8F2D22]">
                             Điểm giáo viên chốt (0 – {q.maxScore})
                           </label>
@@ -555,10 +557,10 @@ export function TeacherGradingForm({
                             onChange={(e) =>
                               setScores((prev) => ({ ...prev, [q.id]: e.target.value }))
                             }
-                            className="mt-1 w-full rounded-lg border border-[#D3C5AE] bg-white px-3 py-2 text-sm font-bold text-[#1C1917]"
+                            className="mt-1 w-full min-w-0 rounded-lg border border-[#D3C5AE] bg-white px-3 py-2 text-sm font-bold text-[#1C1917]"
                           />
                         </div>
-                        <div className="sm:col-span-3">
+                        <div className="min-w-0 sm:col-span-3">
                           <label className="block text-xs font-semibold text-[#4A433C]">
                             Nhận xét riêng câu này gửi học sinh (tùy chọn)
                           </label>
@@ -570,7 +572,7 @@ export function TeacherGradingForm({
                               setComments((prev) => ({ ...prev, [q.id]: e.target.value }))
                             }
                             placeholder="Ví dụ: Diễn đạt giàu cảm xúc, cần bổ sung thêm dẫn chứng..."
-                            className="mt-1 w-full rounded-lg border border-[#D3C5AE] bg-white px-3 py-2 text-sm leading-relaxed text-[#1C1917]"
+                            className="mt-1 w-full min-w-0 rounded-lg border border-[#D3C5AE] bg-white px-3 py-2 text-sm leading-relaxed text-[#1C1917]"
                           />
                         </div>
                       </div>

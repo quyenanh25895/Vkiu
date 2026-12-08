@@ -394,7 +394,7 @@ export function ClassWheelSpinner({
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
       {/* Cột trái: Vòng quay & Kết quả trình chiếu */}
-      <div className="editorial-card overflow-hidden rounded-2xl">
+      <div className="editorial-card min-w-0 overflow-hidden rounded-2xl">
         <div className="h-1.5 bg-gradient-to-r from-[#8F2D22] via-[#B8925A] to-[#244F44]" />
         <div className="p-4 sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -490,7 +490,7 @@ export function ClassWheelSpinner({
                 <Sparkles className="h-4 w-4" />
                 Xin mời học sinh
               </p>
-              <p className="font-display mt-1.5 text-3xl font-extrabold text-[#1C1917] sm:text-4xl">
+              <p className="font-display mt-1.5 break-words text-3xl font-extrabold text-[#1C1917] sm:text-4xl">
                 {winner.name}
               </p>
 
@@ -517,9 +517,9 @@ export function ClassWheelSpinner({
           {activeQuestion && winner && (
             <div className="mt-5 rounded-2xl border-2 border-[#244F44]/35 bg-[#FFFDF9] p-5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ECE3D3] pb-3">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#244F44]">
-                  <HelpCircle className="h-4 w-4" />
-                  Câu hỏi thử thách cho {winner.name}
+                <span className="inline-flex min-w-0 items-center gap-1.5 break-words text-xs font-bold uppercase tracking-wider text-[#244F44]">
+                  <HelpCircle className="h-4 w-4 shrink-0" />
+                  <span>Câu hỏi thử thách cho {winner.name}</span>
                 </span>
 
                 <div className="flex items-center gap-2">
@@ -585,7 +585,7 @@ export function ClassWheelSpinner({
                     return (
                       <div
                         key={key}
-                        className={`flex items-start gap-2.5 rounded-xl border-2 p-3 text-sm font-medium ${
+                        className={`flex min-w-0 items-start gap-2.5 rounded-xl border-2 p-3 text-sm font-medium ${
                           isRight
                             ? "border-emerald-600 bg-emerald-50 text-emerald-950"
                             : "border-[#E5DCCB] bg-[#FAF6EE] text-[#1C1917]"
@@ -600,7 +600,7 @@ export function ClassWheelSpinner({
                         >
                           {key}
                         </span>
-                        <span className="pt-0.5">{text}</span>
+                        <span className="min-w-0 break-words pt-0.5">{text}</span>
                       </div>
                     );
                   })}

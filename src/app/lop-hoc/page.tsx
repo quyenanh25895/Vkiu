@@ -206,7 +206,7 @@ export default async function ClassroomDashboardPage({
                 return (
                   <article
                     key={quiz.id}
-                    className="editorial-card editorial-card-hover flex flex-col justify-between rounded-2xl p-5 sm:p-6"
+                    className="editorial-card editorial-card-hover flex min-w-0 flex-col justify-between rounded-2xl p-5 sm:p-6"
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center justify-between gap-2">

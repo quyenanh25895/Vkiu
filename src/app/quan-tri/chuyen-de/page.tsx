@@ -121,14 +121,14 @@ export default async function AdminCoursesPage() {
                 name="title"
                 required
                 placeholder="Tên chuyên đề *"
-                className="rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm sm:col-span-3"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm sm:col-span-3"
               />
               <input
                 name="order"
                 type="number"
                 defaultValue={courses.length + 1}
                 placeholder="Thứ tự hiển thị"
-                className="rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
               />
             </div>
             <textarea
@@ -178,7 +178,7 @@ export default async function AdminCoursesPage() {
               <select
                 name="courseId"
                 required
-                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2 text-sm"
+                className="w-full min-w-0 max-w-full rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2 text-sm"
               >
                 <option value="">-- Chọn chuyên đề * --</option>
                 {courses.map((c) => (
@@ -191,21 +191,21 @@ export default async function AdminCoursesPage() {
                 name="title"
                 required
                 placeholder="Tên bài giảng *"
-                className="rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
               />
             </div>
             <div className="grid gap-3 sm:grid-cols-4">
               <input
                 name="youtubeUrl"
                 placeholder="Link YouTube bài giảng (Unlisted)"
-                className="rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm sm:col-span-3"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm sm:col-span-3"
               />
               <input
                 name="order"
                 type="number"
                 defaultValue={1}
                 placeholder="Thứ tự bài"
-                className="rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
               />
             </div>
             <textarea
@@ -248,20 +248,20 @@ export default async function AdminCoursesPage() {
                 name="title"
                 required
                 placeholder="Tên file giáo án / đề thi *"
-                className="rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
               />
               <input
                 name="driveUrl"
                 type="url"
                 required
                 placeholder="Link chia sẻ Google Drive *"
-                className="rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
               />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <select
                 name="category"
-                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2 text-sm"
+                className="w-full min-w-0 max-w-full rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2 text-sm"
               >
                 <option value="LESSON_PLAN">Giáo án / Lý thuyết</option>
                 <option value="WORKSHEET">Phiếu bài tập</option>
@@ -270,7 +270,7 @@ export default async function AdminCoursesPage() {
               </select>
               <select
                 name="lessonId"
-                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2 text-sm"
+                className="w-full min-w-0 max-w-full rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2 text-sm"
               >
                 <option value="">Tài liệu chung (không gắn bài giảng cụ thể)</option>
                 {allLessons.map((l) => (
@@ -389,14 +389,14 @@ export default async function AdminCoursesPage() {
                     key={lesson.id}
                     className="rounded-xl border border-[#EFE8DD] bg-[#FAF7F2] p-3.5"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1 break-words">
                         <span className="text-xs font-semibold text-[#6B635B]">
                           Bài {lesson.order}:
                         </span>{" "}
                         <span className="font-semibold text-[#1F2421]">{lesson.title}</span>
                         {lesson.isPublic && (
-                          <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                          <span className="ml-2 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
                             Mẫu công khai
                           </span>
                         )}
@@ -405,6 +405,7 @@ export default async function AdminCoursesPage() {
                         action={deleteLesson}
                         successMessage="Đã xóa bài giảng."
                         pendingMessage="Đang xóa bài giảng..."
+                        className="shrink-0"
                       >
                         <input type="hidden" name="id" value={lesson.id} />
                         <ConfirmSubmitButton
@@ -421,21 +422,22 @@ export default async function AdminCoursesPage() {
                         {lesson.materials.map((mat) => (
                           <div
                             key={mat.id}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4DBCE] bg-white px-2.5 py-1 text-xs"
+                            className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-[#E4DBCE] bg-white px-2.5 py-1 text-xs"
                           >
                             <a
                               href={mat.driveUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 font-medium text-[#2F5D50] hover:underline"
+                              className="inline-flex min-w-0 items-center gap-1 break-words font-medium text-[#2F5D50] hover:underline"
                             >
-                              {mat.title}
-                              <ExternalLink className="h-3 w-3" />
+                              <span className="min-w-0 break-words">{mat.title}</span>
+                              <ExternalLink className="h-3 w-3 shrink-0" />
                             </a>
                             <AdminActionForm
                               action={deleteMaterial}
                               successMessage="Đã gỡ tài liệu."
                               pendingMessage="Đang gỡ tài liệu..."
+                              className="shrink-0"
                             >
                               <input type="hidden" name="id" value={mat.id} />
                               <ConfirmSubmitButton
@@ -468,27 +470,27 @@ export default async function AdminCoursesPage() {
                           required
                           defaultValue={lesson.title}
                           placeholder="Tên bài giảng"
-                          className="rounded-lg border border-[#D8CEC0] px-2.5 py-1.5 text-xs sm:col-span-3"
+                          className="w-full min-w-0 rounded-lg border border-[#D8CEC0] px-2.5 py-1.5 text-xs sm:col-span-3"
                         />
                         <input
                           name="order"
                           type="number"
                           defaultValue={lesson.order}
                           placeholder="Thứ tự"
-                          className="rounded-lg border border-[#D8CEC0] px-2.5 py-1.5 text-xs"
+                          className="w-full min-w-0 rounded-lg border border-[#D8CEC0] px-2.5 py-1.5 text-xs"
                         />
                         <input
                           name="youtubeUrl"
                           defaultValue={lesson.youtubeUrl ?? ""}
                           placeholder="Link YouTube"
-                          className="rounded-lg border border-[#D8CEC0] px-2.5 py-1.5 text-xs sm:col-span-4"
+                          className="w-full min-w-0 rounded-lg border border-[#D8CEC0] px-2.5 py-1.5 text-xs sm:col-span-4"
                         />
                         <textarea
                           name="summaryMarkdown"
                           rows={3}
                           defaultValue={lesson.summaryMarkdown}
                           placeholder="Tóm tắt lý thuyết"
-                          className="rounded-lg border border-[#D8CEC0] px-2.5 py-1.5 text-xs sm:col-span-4"
+                          className="w-full min-w-0 rounded-lg border border-[#D8CEC0] px-2.5 py-1.5 text-xs sm:col-span-4"
                         />
                         <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-4">
                           <label className="flex items-center gap-1.5 text-xs text-[#4A433C]">
@@ -526,10 +528,10 @@ export default async function AdminCoursesPage() {
                       <Link
                         key={qz.id}
                         href={`/quan-tri/de-thi/${qz.id}`}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4DBCE] bg-[#FAF7F2] px-3 py-1.5 text-xs font-semibold text-[#1F2421] hover:border-[#9B3B2E] hover:text-[#9B3B2E] transition-colors"
+                        className="inline-flex max-w-full items-center gap-1.5 rounded-xl border border-[#E4DBCE] bg-[#FAF7F2] px-3 py-1.5 text-xs font-semibold text-[#1F2421] hover:border-[#9B3B2E] hover:text-[#9B3B2E] transition-colors"
                       >
-                        <span>{qz.title}</span>
-                        <span className="rounded bg-white px-1.5 py-0.5 text-[10px] text-[#6B635B]">
+                        <span className="min-w-0 break-words">{qz.title}</span>
+                        <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[10px] text-[#6B635B]">
                           {qz._count.questions} câu
                         </span>
                       </Link>
@@ -648,19 +650,19 @@ export default async function AdminCoursesPage() {
                     required
                     defaultValue={mat.title}
                     placeholder="Tên tài liệu"
-                    className="rounded-lg border border-[#D8CEC0] bg-white px-2.5 py-1.5 text-xs"
+                    className="w-full min-w-0 rounded-lg border border-[#D8CEC0] bg-white px-2.5 py-1.5 text-xs"
                   />
                   <input
                     name="driveUrl"
                     required
                     defaultValue={mat.driveUrl}
                     placeholder="Link Google Drive"
-                    className="rounded-lg border border-[#D8CEC0] bg-white px-2.5 py-1.5 text-xs"
+                    className="w-full min-w-0 rounded-lg border border-[#D8CEC0] bg-white px-2.5 py-1.5 text-xs"
                   />
                   <select
                     name="category"
                     defaultValue={mat.category}
-                    className="w-full min-w-0 rounded-lg border border-[#D8CEC0] bg-white px-2.5 py-1.5 text-xs"
+                    className="w-full min-w-0 max-w-full rounded-lg border border-[#D8CEC0] bg-white px-2.5 py-1.5 text-xs"
                   >
                     <option value="LESSON_PLAN">Giáo án / Lý thuyết</option>
                     <option value="WORKSHEET">Phiếu bài tập</option>
@@ -670,7 +672,7 @@ export default async function AdminCoursesPage() {
                   <select
                     name="lessonId"
                     defaultValue={mat.lessonId ?? ""}
-                    className="w-full min-w-0 rounded-lg border border-[#D8CEC0] bg-white px-2.5 py-1.5 text-xs"
+                    className="w-full min-w-0 max-w-full rounded-lg border border-[#D8CEC0] bg-white px-2.5 py-1.5 text-xs"
                   >
                     <option value="">Tài liệu chung</option>
                     {allLessons.map((l) => (
@@ -683,9 +685,9 @@ export default async function AdminCoursesPage() {
                     name="description"
                     defaultValue={mat.description}
                     placeholder="Mô tả ngắn"
-                    className="rounded-lg border border-[#D8CEC0] bg-white px-2.5 py-1.5 text-xs sm:col-span-2"
+                    className="w-full min-w-0 rounded-lg border border-[#D8CEC0] bg-white px-2.5 py-1.5 text-xs sm:col-span-2"
                   />
-                  <div className="sm:col-span-2">
+                  <div className="min-w-0 sm:col-span-2">
                     <ClassTargetSelector
                       classGroups={classGroups.map((cg) => ({
                         id: cg.id,

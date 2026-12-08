@@ -249,9 +249,9 @@ export function HostGameBoard({
       {mode === "TEAM_BATTLE" && teamLeaderboard.length > 0 && (
         <div className="editorial-card rounded-2xl p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Shield className="h-5 w-5 text-[#8F2D22]" />
-              <div>
+            <div className="flex min-w-0 items-start gap-2">
+              <Shield className="mt-0.5 h-5 w-5 shrink-0 text-[#8F2D22]" />
+              <div className="min-w-0">
                 <h2 className="font-display text-lg font-bold text-[#1C1917]">
                   Bảng xếp hạng Các Đội (Trực tiếp)
                 </h2>
@@ -279,7 +279,7 @@ export function HostGameBoard({
               return (
                 <div
                   key={team.teamName}
-                  className="rounded-2xl border-2 bg-[#FFFDF9] p-4"
+                  className="min-w-0 rounded-2xl border-2 bg-[#FFFDF9] p-4"
                   style={{ borderColor: `${team.color}44` }}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -359,13 +359,13 @@ export function HostGameBoard({
               return (
                 <div
                   key={player.id}
-                  className={`rounded-2xl border-2 p-4 ${ringClass}`}
+                  className={`min-w-0 rounded-2xl border-2 p-4 ${ringClass}`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-2xl">{medal}</span>
+                    <span className="shrink-0 text-2xl">{medal}</span>
                     {player.teamName ? (
                       <span
-                        className="truncate rounded-full px-2.5 py-0.5 text-[11px] font-bold text-white"
+                        className="max-w-[140px] truncate rounded-full px-2.5 py-0.5 text-[11px] font-bold text-white"
                         style={{ backgroundColor: tColor ?? "#8F2D22" }}
                       >
                         {player.teamName}
@@ -400,9 +400,9 @@ export function HostGameBoard({
       {/* Bảng xếp hạng trực tiếp cá nhân */}
       <div className="editorial-card rounded-2xl p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <Users className="h-5 w-5 text-[#244F44]" />
-            <div>
+          <div className="flex min-w-0 items-start gap-2.5">
+            <Users className="mt-0.5 h-5 w-5 shrink-0 text-[#244F44]" />
+            <div className="min-w-0">
               <h2 className="font-display text-lg font-bold text-[#1C1917]">
                 Bảng xếp hạng trực tiếp ({participantCount} lượt chơi)
               </h2>

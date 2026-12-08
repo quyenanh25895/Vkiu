@@ -841,15 +841,15 @@ export function GamePlayerArena({
               {teamLeaderboard.map((team, idx) => (
                 <div
                   key={team.teamName}
-                  className="rounded-2xl border-2 bg-[#FFFDF9] p-3.5"
+                  className="min-w-0 rounded-2xl border-2 bg-[#FFFDF9] p-3.5"
                   style={{ borderColor: `${team.color}40` }}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate font-bold text-[#1C1917]">
+                    <span className="min-w-0 truncate font-bold text-[#1C1917]">
                       {idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`}{" "}
                       {team.teamName}
                     </span>
-                    <span className="text-xs text-[#57534E] tabular-nums">
+                    <span className="shrink-0 text-xs text-[#57534E] tabular-nums">
                       {team.memberCount} bạn
                     </span>
                   </div>
@@ -892,7 +892,7 @@ export function GamePlayerArena({
 
         <div className="editorial-card overflow-hidden rounded-3xl">
           <div className="h-1.5 bg-gradient-to-r from-[#8F2D22] via-[#B8925A] to-[#244F44]" />
-          <div className="p-6 text-center sm:p-8">
+          <div className="p-4 text-center sm:p-8">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FAF5EA] px-3.5 py-1 text-xs font-bold uppercase tracking-[0.14em] text-[#8F2D22]">
               <Trophy className="h-3.5 w-3.5 text-[#B8925A]" />
               {roomClosedNotice && !participant?.finished
@@ -961,7 +961,7 @@ export function GamePlayerArena({
                   return (
                     <div
                       key={entry.id}
-                      className={`flex min-w-0 flex-col items-center justify-end rounded-2xl border-2 p-2 text-center sm:p-3 ${heightClass}`}
+                      className={`flex min-w-0 flex-col items-center justify-end rounded-2xl border-2 p-1.5 text-center sm:p-3 ${heightClass}`}
                     >
                       <span className="text-xl sm:text-3xl">{medal}</span>
                       <span className="mt-1 text-xl sm:text-2xl">{entry.avatar}</span>
@@ -1027,7 +1027,7 @@ export function GamePlayerArena({
                 return (
                   <div
                     key={team.teamName}
-                    className={`rounded-2xl border-2 p-4 ${
+                    className={`min-w-0 rounded-2xl border-2 p-4 ${
                       isMyTeam ? "bg-[#FAF5EA] shadow-xs" : "bg-[#FFFDF9]"
                     }`}
                     style={{
@@ -1281,14 +1281,14 @@ export function GamePlayerArena({
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 items-start gap-2">
                 {feedback.isCorrect ? (
-                  <CheckCircle2 className="h-6 w-6 text-emerald-700" />
+                  <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-700" />
                 ) : (
-                  <XCircle className="h-6 w-6 text-red-600" />
+                  <XCircle className="mt-0.5 h-6 w-6 shrink-0 text-red-600" />
                 )}
                 <p
-                  className={`font-display text-lg font-bold ${
+                  className={`font-display min-w-0 break-words text-base font-bold sm:text-lg ${
                     feedback.isCorrect ? "text-emerald-900" : "text-red-900"
                   }`}
                 >
@@ -1401,8 +1401,8 @@ function LeaderboardCard({
                     : "border-[#ECE3D3] bg-[#FFFDF9]"
                 }`}
               >
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="w-7 text-center text-sm font-bold text-[#57534E] tabular-nums">
+                <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+                  <span className="w-7 shrink-0 text-center text-sm font-bold text-[#57534E] tabular-nums">
                     {idx === 0
                       ? "🥇"
                       : idx === 1
@@ -1411,15 +1411,15 @@ function LeaderboardCard({
                           ? "🥉"
                           : `#${idx + 1}`}
                   </span>
-                  <span className="text-xl">{row.avatar}</span>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <p className="truncate text-sm font-bold text-[#1C1917]">
+                  <span className="shrink-0 text-xl">{row.avatar}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="max-w-full truncate text-sm font-bold text-[#1C1917]">
                         {row.nickname}
                       </p>
                       {row.teamName && (
                         <span
-                          className="max-w-[96px] shrink-0 truncate rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
+                          className="max-w-[110px] shrink-0 truncate rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
                           style={{
                             backgroundColor:
                               teamColorMap.get(row.teamName) ?? "#8F2D22",

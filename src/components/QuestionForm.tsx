@@ -15,7 +15,7 @@ export function QuestionForm({
   const [questionType, setQuestionType] = useState<"MCQ" | "ESSAY">(defaultType);
 
   return (
-    <section className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs lg:col-span-2">
+    <section className="min-w-0 rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs lg:col-span-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-literary text-lg font-bold text-[#1F2421]">
           Soạn câu hỏi mới
@@ -61,7 +61,7 @@ export function QuestionForm({
         <input type="hidden" name="questionType" value={questionType} />
 
         <div className="grid gap-3 sm:grid-cols-4">
-          <div className="sm:col-span-3">
+          <div className="min-w-0 sm:col-span-3">
             <label className="block text-xs font-semibold text-[#4A433C]">
               Nội dung câu hỏi (hỗ trợ Markdown: *in nghiêng*, **in đậm**) *
             </label>
@@ -77,7 +77,7 @@ export function QuestionForm({
               className="mt-1 w-full rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm"
             />
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="block text-xs font-semibold text-[#4A433C]">
               Điểm tối đa *
             </label>
@@ -110,25 +110,25 @@ export function QuestionForm({
                 name="optionA"
                 required
                 placeholder="Đáp án A *"
-                className="rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm"
               />
               <input
                 name="optionB"
                 required
                 placeholder="Đáp án B *"
-                className="rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm"
               />
               <input
                 name="optionC"
                 required
                 placeholder="Đáp án C *"
-                className="rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm"
               />
               <input
                 name="optionD"
                 required
                 placeholder="Đáp án D *"
-                className="rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm"
+                className="w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm"
               />
             </div>
 

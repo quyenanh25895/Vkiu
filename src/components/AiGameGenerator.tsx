@@ -93,12 +93,12 @@ export function AiGameGenerator() {
   }
 
   return (
-    <div className="editorial-card rounded-2xl p-5 sm:p-6">
+    <div className="editorial-card min-w-0 rounded-2xl p-5 sm:p-6">
       <div className="flex items-start gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#8F2D22] text-[#FFFDF9] shadow-xs">
           <Sparkles className="h-5 w-5" />
         </span>
-        <div>
+        <div className="min-w-0 flex-1">
           <h2 className="font-display text-lg font-bold text-[#1C1917]">
             AI tạo nhanh bộ câu hỏi Game
           </h2>
@@ -143,7 +143,7 @@ export function AiGameGenerator() {
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div>
+          <div className="min-w-0">
             <label
               htmlFor="ai-game-grade"
               className="block text-xs font-semibold text-[#3A332C]"
@@ -155,7 +155,7 @@ export function AiGameGenerator() {
               value={gradeLevel}
               onChange={(e) => setGradeLevel(e.target.value)}
               disabled={loading}
-              className="mt-1 w-full rounded-xl border border-[#D8CCB8] bg-[#FFFDF9] px-2.5 py-2 text-sm text-[#1C1917] focus:border-[#8F2D22] focus:outline-none"
+              className="mt-1 w-full min-w-0 max-w-full rounded-xl border border-[#D8CCB8] bg-[#FFFDF9] px-2.5 py-2 text-sm text-[#1C1917] focus:border-[#8F2D22] focus:outline-none"
             >
               <option value="">Chung</option>
               {["6", "7", "8", "9", "10", "11", "12"].map((g) => (
@@ -166,7 +166,7 @@ export function AiGameGenerator() {
             </select>
           </div>
 
-          <div>
+          <div className="min-w-0">
             <label
               htmlFor="ai-game-diff"
               className="block text-xs font-semibold text-[#3A332C]"
@@ -182,7 +182,7 @@ export function AiGameGenerator() {
                 )
               }
               disabled={loading}
-              className="mt-1 w-full rounded-xl border border-[#D8CCB8] bg-[#FFFDF9] px-2.5 py-2 text-sm text-[#1C1917] focus:border-[#8F2D22] focus:outline-none"
+              className="mt-1 w-full min-w-0 max-w-full rounded-xl border border-[#D8CCB8] bg-[#FFFDF9] px-2.5 py-2 text-sm text-[#1C1917] focus:border-[#8F2D22] focus:outline-none"
             >
               <option value="CO_BAN">Cơ bản</option>
               <option value="TRUNG_BINH">Trung bình</option>
@@ -190,7 +190,7 @@ export function AiGameGenerator() {
             </select>
           </div>
 
-          <div>
+          <div className="min-w-0">
             <label
               htmlFor="ai-game-count"
               className="block text-xs font-semibold text-[#3A332C]"
@@ -202,7 +202,7 @@ export function AiGameGenerator() {
               value={questionCount}
               onChange={(e) => setQuestionCount(Number(e.target.value))}
               disabled={loading}
-              className="mt-1 w-full rounded-xl border border-[#D8CCB8] bg-[#FFFDF9] px-2.5 py-2 text-sm text-[#1C1917] focus:border-[#8F2D22] focus:outline-none"
+              className="mt-1 w-full min-w-0 max-w-full rounded-xl border border-[#D8CCB8] bg-[#FFFDF9] px-2.5 py-2 text-sm text-[#1C1917] focus:border-[#8F2D22] focus:outline-none"
             >
               {[5, 8, 10, 12, 15, 20].map((n) => (
                 <option key={n} value={n}>
@@ -212,7 +212,7 @@ export function AiGameGenerator() {
             </select>
           </div>
 
-          <div>
+          <div className="min-w-0">
             <label
               htmlFor="ai-game-sec"
               className="block text-xs font-semibold text-[#3A332C]"
@@ -224,7 +224,7 @@ export function AiGameGenerator() {
               value={secondsPerQuestion}
               onChange={(e) => setSecondsPerQuestion(Number(e.target.value))}
               disabled={loading}
-              className="mt-1 w-full rounded-xl border border-[#D8CCB8] bg-[#FFFDF9] px-2.5 py-2 text-sm text-[#1C1917] focus:border-[#8F2D22] focus:outline-none"
+              className="mt-1 w-full min-w-0 max-w-full rounded-xl border border-[#D8CCB8] bg-[#FFFDF9] px-2.5 py-2 text-sm text-[#1C1917] focus:border-[#8F2D22] focus:outline-none"
             >
               {ALLOWED_SECONDS_PER_QUESTION.map((s) => (
                 <option key={s} value={s}>

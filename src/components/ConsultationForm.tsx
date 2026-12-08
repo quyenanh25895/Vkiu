@@ -79,7 +79,7 @@ export function ConsultationForm() {
         />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <div>
+        <div className="min-w-0">
           <label htmlFor="consult-name" className="block text-sm font-medium text-[#2C2824]">
             Họ tên phụ huynh / học sinh <span className="text-[#9B3B2E]">*</span>
           </label>
@@ -91,11 +91,11 @@ export function ConsultationForm() {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Ví dụ: Nguyễn Minh Quân"
-            className="mt-1.5 w-full rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2.5 text-base text-[#1F2421] placeholder:text-[#9A9188] focus:border-[#9B3B2E] focus:outline-none focus:ring-2 focus:ring-[#9B3B2E]/20 sm:text-sm"
+            className="mt-1.5 w-full min-w-0 rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2.5 text-base text-[#1F2421] placeholder:text-[#9A9188] focus:border-[#9B3B2E] focus:outline-none focus:ring-2 focus:ring-[#9B3B2E]/20 sm:text-sm"
           />
         </div>
 
-        <div>
+        <div className="min-w-0">
           <label htmlFor="consult-phone" className="block text-sm font-medium text-[#2C2824]">
             Số điện thoại / Zalo <span className="text-[#9B3B2E]">*</span>
           </label>
@@ -107,12 +107,12 @@ export function ConsultationForm() {
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="09xx xxx xxx"
-            className="mt-1.5 w-full rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2.5 text-base text-[#1F2421] placeholder:text-[#9A9188] focus:border-[#9B3B2E] focus:outline-none focus:ring-2 focus:ring-[#9B3B2E]/20 sm:text-sm"
+            className="mt-1.5 w-full min-w-0 rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2.5 text-base text-[#1F2421] placeholder:text-[#9A9188] focus:border-[#9B3B2E] focus:outline-none focus:ring-2 focus:ring-[#9B3B2E]/20 sm:text-sm"
           />
         </div>
       </div>
 
-      <div>
+      <div className="min-w-0">
         <label htmlFor="consult-grade" className="block text-sm font-medium text-[#2C2824]">
           Lớp / Khóa học quan tâm
         </label>
@@ -120,7 +120,7 @@ export function ConsultationForm() {
           id="consult-grade"
           value={grade}
           onChange={(e) => setGrade(e.target.value)}
-          className="mt-1.5 w-full rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2.5 text-base text-[#1F2421] focus:border-[#9B3B2E] focus:outline-none focus:ring-2 focus:ring-[#9B3B2E]/20 sm:text-sm"
+          className="mt-1.5 w-full min-w-0 rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2.5 text-base text-[#1F2421] focus:border-[#9B3B2E] focus:outline-none focus:ring-2 focus:ring-[#9B3B2E]/20 sm:text-sm"
         >
           <option value="Lớp 12 — Ôn thi THPT">Lớp 12 — Ôn thi THPT Quốc gia</option>
           <option value="Lớp 9 — Luyện thi vào 10">Lớp 9 — Luyện thi vào lớp 10</option>
@@ -139,7 +139,7 @@ export function ConsultationForm() {
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="Chia sẻ mục tiêu điểm số, khung giờ rảnh trong tuần..."
-          className="mt-1.5 w-full rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2.5 text-sm text-[#1F2421] placeholder:text-[#9A9188] focus:border-[#9B3B2E] focus:outline-none focus:ring-2 focus:ring-[#9B3B2E]/20"
+          className="mt-1.5 w-full min-w-0 rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2.5 text-base text-[#1F2421] placeholder:text-[#9A9188] focus:border-[#9B3B2E] focus:outline-none focus:ring-2 focus:ring-[#9B3B2E]/20 sm:text-sm"
         />
       </div>
 

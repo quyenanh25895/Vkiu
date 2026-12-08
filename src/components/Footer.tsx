@@ -8,16 +8,16 @@ export async function Footer() {
   return (
     <footer className="mt-auto border-t-2 border-[#B8925A]/50 bg-[#1A1714] text-[#E6DFD5]">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-3">
-        <div>
+        <div className="min-w-0">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#8F2D22] text-white ring-1 ring-[#B8925A]/50">
               <BookOpen className="h-5 w-5" />
             </span>
-            <div>
-              <span className="font-display block text-xl font-bold text-[#FFFDF9]">
+            <div className="min-w-0">
+              <span className="font-display block break-words text-xl font-bold text-[#FFFDF9]">
                 {settings.brandName}
               </span>
-              <span className="block text-xs text-[#C6BBA9]">{settings.teacherName}</span>
+              <span className="block break-words text-xs text-[#C6BBA9]">{settings.teacherName}</span>
             </div>
           </div>
           <p className="mt-4 text-sm leading-relaxed text-[#C2B7A7]">
@@ -26,7 +26,7 @@ export async function Footer() {
           </p>
         </div>
 
-        <div>
+        <div className="min-w-0">
           <h3 className="font-display text-lg font-bold tracking-wide text-[#FFFDF9]">
             Mục lục trang
           </h3>
@@ -60,7 +60,7 @@ export async function Footer() {
           </ul>
         </div>
 
-        <div>
+        <div className="min-w-0">
           <h3 className="font-display text-lg font-bold tracking-wide text-[#FFFDF9]">
             Liên hệ đăng ký học
           </h3>
@@ -68,7 +68,7 @@ export async function Footer() {
           <ul className="mt-4 space-y-3 text-sm text-[#C2B7A7]">
             <li className="flex items-center gap-2.5">
               <Phone className="h-4 w-4 shrink-0 text-[#D4A96A]" />
-              <span>{settings.teacherPhone} (Zalo / Điện thoại)</span>
+              <span className="min-w-0 break-words">{settings.teacherPhone} (Zalo / Điện thoại)</span>
             </li>
             <li className="flex items-center gap-2.5">
               <Mail className="h-4 w-4 shrink-0 text-[#D4A96A]" />
@@ -76,7 +76,7 @@ export async function Footer() {
             </li>
             <li className="flex items-center gap-2.5">
               <MapPin className="h-4 w-4 shrink-0 text-[#D4A96A]" />
-              <span>{settings.teacherLocation}</span>
+              <span className="min-w-0 break-words">{settings.teacherLocation}</span>
             </li>
           </ul>
         </div>

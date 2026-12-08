@@ -56,11 +56,11 @@ export function ChangePasswordForm() {
           autoComplete="current-password"
           value={currentPassword}
           onChange={(e) => setCurrentPassword(e.target.value)}
-          className="mt-1 w-full rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2 text-sm"
+          className="mt-1 w-full min-w-0 rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2 text-base sm:text-sm"
         />
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <div>
+        <div className="min-w-0">
           <label className="block text-xs font-semibold text-[#4A433C]">
             Mật khẩu mới (tối thiểu 6 ký tự) *
           </label>
@@ -71,10 +71,10 @@ export function ChangePasswordForm() {
             autoComplete="new-password"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2 text-sm"
+            className="mt-1 w-full min-w-0 rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2 text-base sm:text-sm"
           />
         </div>
-        <div>
+        <div className="min-w-0">
           <label className="block text-xs font-semibold text-[#4A433C]">
             Nhập lại mật khẩu mới *
           </label>
@@ -85,7 +85,7 @@ export function ChangePasswordForm() {
             autoComplete="new-password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2 text-sm"
+            className="mt-1 w-full min-w-0 rounded-xl border border-[#D8CEC0] bg-white px-3.5 py-2 text-base sm:text-sm"
           />
         </div>
       </div>

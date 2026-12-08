@@ -187,9 +187,9 @@ export function DriveFolderImporter({
   return (
     <section className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
+        <div className="min-w-0 flex-1">
           <h2 className="font-literary flex items-center gap-2 text-lg font-bold text-[#1F2421]">
-            <FolderSearch className="h-5 w-5 text-[#2F5D50]" />
+            <FolderSearch className="h-5 w-5 shrink-0 text-[#2F5D50]" />
             2 Thư mục Google Drive cố định & Quét file 1 chạm
           </h2>
           <p className="mt-1 text-xs text-[#6B635B]">
@@ -210,9 +210,9 @@ export function DriveFolderImporter({
 
       {/* 2 ô cấu hình thư mục cố định */}
       <div className="mt-4 grid gap-3 lg:grid-cols-2">
-        <div className="rounded-xl border border-amber-200/80 bg-amber-50/40 p-3.5">
+        <div className="min-w-0 rounded-xl border border-amber-200/80 bg-amber-50/40 p-3.5">
           <label className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
-            <Globe className="h-3.5 w-3.5" />
+            <Globe className="h-3.5 w-3.5 shrink-0" />
             Thư mục 1: Tài liệu Công khai (dành cho Khách)
           </label>
           <div className="mt-2 flex gap-2">
@@ -234,9 +234,9 @@ export function DriveFolderImporter({
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#2F5D50]/25 bg-[#EDF5F2]/60 p-3.5">
+        <div className="min-w-0 rounded-xl border border-[#2F5D50]/25 bg-[#EDF5F2]/60 p-3.5">
           <label className="flex items-center gap-1.5 text-xs font-bold text-[#2F5D50]">
-            <Lock className="h-3.5 w-3.5" />
+            <Lock className="h-3.5 w-3.5 shrink-0" />
             Thư mục 2: Tài liệu Nội bộ (dành cho Học sinh lớp học)
           </label>
           <div className="mt-2 flex gap-2">
@@ -298,7 +298,7 @@ export function DriveFolderImporter({
                 Đặt tất cả: Nội bộ (Học sinh)
               </button>
               {classGroups.length > 0 && (
-                <div className="min-w-60">
+                <div className="w-full min-w-0 sm:w-auto sm:min-w-60">
                   <ClassTargetSelector
                     classGroups={classGroups}
                     compact

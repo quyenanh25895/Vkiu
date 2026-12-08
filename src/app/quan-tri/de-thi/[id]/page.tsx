@@ -124,16 +124,16 @@ export default async function AdminQuizDetailPage({
               required
               defaultValue={quiz.title}
               placeholder="Tên đề luyện tập"
-              className="rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm sm:col-span-2"
+              className="w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm sm:col-span-2"
             />
             <textarea
               name="description"
               rows={2}
               defaultValue={quiz.description}
               placeholder="Mô tả / lưu ý cho học sinh"
-              className="rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm sm:col-span-2"
+              className="w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3 py-2 text-sm sm:col-span-2"
             />
-            <div className="sm:col-span-2">
+            <div className="min-w-0 sm:col-span-2">
               <ClassTargetSelector
                 classGroups={classGroupOptions}
                 courses={courseOptions}
@@ -142,7 +142,7 @@ export default async function AdminQuizDetailPage({
                 defaultCourseId={quiz.courseId ?? ""}
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="block text-[11px] font-medium text-[#6B635B]">
                 Thời gian (phút)
               </label>
@@ -151,10 +151,10 @@ export default async function AdminQuizDetailPage({
                 type="number"
                 min={1}
                 defaultValue={quiz.durationMinutes}
-                className="mt-0.5 w-full rounded-xl border border-[#D8CEC0] px-3 py-1.5 text-sm"
+                className="mt-0.5 w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3 py-1.5 text-sm"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="block text-[11px] font-medium text-[#6B635B]">
                 Số lần làm tối đa
               </label>
@@ -163,10 +163,10 @@ export default async function AdminQuizDetailPage({
                 type="number"
                 min={1}
                 defaultValue={quiz.maxAttempts}
-                className="mt-0.5 w-full rounded-xl border border-[#D8CEC0] px-3 py-1.5 text-sm"
+                className="mt-0.5 w-full min-w-0 rounded-xl border border-[#D8CEC0] px-3 py-1.5 text-sm"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="block text-[11px] font-medium text-[#6B635B]">
                 Thời điểm mở đề
               </label>
@@ -174,10 +174,10 @@ export default async function AdminQuizDetailPage({
                 name="openAt"
                 type="datetime-local"
                 defaultValue={toDateTimeLocal(quiz.openAt)}
-                className="mt-0.5 w-full rounded-xl border border-[#D8CEC0] px-3 py-1.5 text-sm"
+                className="mt-0.5 w-full min-w-0 max-w-full rounded-xl border border-[#D8CEC0] px-3 py-1.5 text-sm"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="block text-[11px] font-medium text-[#6B635B]">
                 Thời điểm đóng đề
               </label>
@@ -185,17 +185,17 @@ export default async function AdminQuizDetailPage({
                 name="closeAt"
                 type="datetime-local"
                 defaultValue={toDateTimeLocal(quiz.closeAt)}
-                className="mt-0.5 w-full rounded-xl border border-[#D8CEC0] px-3 py-1.5 text-sm"
+                className="mt-0.5 w-full min-w-0 max-w-full rounded-xl border border-[#D8CEC0] px-3 py-1.5 text-sm"
               />
             </div>
-            <div className="sm:col-span-2">
+            <div className="min-w-0 sm:col-span-2">
               <label className="block text-[11px] font-medium text-[#6B635B]">
                 Chế độ công bố đáp án & Hướng dẫn chấm (barem)
               </label>
               <select
                 name="answerRevealMode"
                 defaultValue={revealMode}
-                className="mt-0.5 w-full rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm"
+                className="mt-0.5 w-full min-w-0 max-w-full rounded-xl border border-[#D8CEC0] bg-white px-3 py-2 text-sm"
               >
                 {Object.entries(ANSWER_REVEAL_LABELS).map(([val, label]) => (
                   <option key={val} value={val}>
@@ -277,7 +277,7 @@ export default async function AdminQuizDetailPage({
             <select
               name="examType"
               defaultValue={quiz.examType}
-              className="rounded-xl border border-[#D8CEC0] bg-white px-3 py-1.5 text-xs font-semibold"
+              className="w-full min-w-0 max-w-full rounded-xl border border-[#D8CEC0] bg-white px-3 py-1.5 text-xs font-semibold sm:w-auto"
             >
               <option value="ESSAY">Đọc hiểu / Tự luận Ngữ văn</option>
               <option value="MIXED">Kết hợp (Đọc hiểu Tự luận + Trắc nghiệm)</option>
@@ -307,7 +307,7 @@ export default async function AdminQuizDetailPage({
           defaultType={quiz.examType === "MCQ" ? "MCQ" : "ESSAY"}
         />
 
-        <section className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs">
+        <section className="min-w-0 rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs">
           <h2 className="font-literary flex items-center gap-2 text-lg font-bold text-[#1F2421]">
             <Upload className="h-5 w-5 text-[#2F5D50]" />
             Nhập trắc nghiệm (CSV)
@@ -337,7 +337,7 @@ export default async function AdminQuizDetailPage({
               name="csvFile"
               accept=".csv,text/csv"
               required
-              className="block w-full text-xs text-[#544C44] file:mr-3 file:rounded-lg file:border-0 file:bg-[#F3ECE1] file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[#3A332C]"
+              className="block w-full min-w-0 max-w-full overflow-hidden text-xs text-[#544C44] file:mr-3 file:rounded-lg file:border-0 file:bg-[#F3ECE1] file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[#3A332C]"
             />
             <button
               type="submit"

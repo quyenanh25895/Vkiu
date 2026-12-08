@@ -219,7 +219,7 @@ export function AiExamImporter({
       }`}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0 flex-1">
           <span className="inline-flex items-center gap-1 rounded-full bg-[#2F5D50] px-2.5 py-0.5 text-[11px] font-bold text-white">
             <Sparkles className="h-3 w-3" /> Bóc tách đề tự động
           </span>
@@ -268,7 +268,7 @@ export function AiExamImporter({
       </div>
 
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
-        <div className="sm:col-span-3 flex flex-wrap items-center gap-2.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5 sm:col-span-3">
           <input
             ref={fileRef}
             type="file"
@@ -297,7 +297,7 @@ export function AiExamImporter({
           </button>
 
           {!targetQuizId && !fixedCourseId && classGroups.length > 0 && (
-            <div className="w-full pt-1">
+            <div className="w-full min-w-0 pt-1">
               <ClassTargetSelector
                 classGroups={classGroups}
                 courses={courses}
@@ -405,7 +405,7 @@ export function AiExamImporter({
                       type="text"
                       value={draft.title}
                       onChange={(e) => updateDraft(idx, { title: e.target.value })}
-                      className="min-w-0 flex-1 rounded-lg border border-[#D8CEC0] px-2.5 py-1.5 text-sm font-bold text-[#1F2421]"
+                      className="min-w-[160px] flex-1 rounded-lg border border-[#D8CEC0] px-2.5 py-1.5 text-sm font-bold text-[#1F2421]"
                     />
                     <div className="flex items-center gap-1.5 text-xs">
                       <input
@@ -454,7 +454,7 @@ export function AiExamImporter({
                         <span className="shrink-0 font-bold text-[#9B3B2E]">
                           Câu {qIdx + 1}:
                         </span>
-                        <span className="line-clamp-2 flex-1">
+                        <span className="line-clamp-2 min-w-0 flex-1 break-words">
                           {q.contentMarkdown}{" "}
                           <span className="text-[#6B635B]">({q.maxScore}đ)</span>
                           {q.questionType === "MCQ" && q.correctOption && (

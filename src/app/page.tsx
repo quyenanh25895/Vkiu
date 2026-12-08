@@ -152,14 +152,14 @@ export default async function HomePage() {
                   <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#B8925A]/60 bg-[#FAF3E6] font-display text-2xl font-bold text-[#8F2D22]">
                     {teacherInitials || "GV"}
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-[11px] font-bold uppercase tracking-widest text-[#B8925A]">
                       Giáo viên phụ trách
                     </p>
-                    <h2 className="font-display text-2xl font-bold text-[#1C1917]">
+                    <h2 className="font-display break-words text-2xl font-bold text-[#1C1917]">
                       {settings.teacherName}
                     </h2>
-                    <p className="text-xs text-[#57534E]">{settings.teacherTitle}</p>
+                    <p className="break-words text-xs text-[#57534E]">{settings.teacherTitle}</p>
                   </div>
                 </div>
 
@@ -245,7 +245,7 @@ export default async function HomePage() {
               return (
                 <article
                   key={pillar.roman}
-                  className="editorial-card editorial-card-hover relative rounded-2xl p-6 sm:p-7"
+                  className="editorial-card editorial-card-hover relative min-w-0 rounded-2xl p-6 sm:p-7"
                 >
                   <div className="flex items-center justify-between">
                     <span
@@ -296,7 +296,7 @@ export default async function HomePage() {
             </div>
 
             <div className="mt-9 grid gap-8 lg:grid-cols-2">
-              <div className="space-y-4">
+              <div className="min-w-0 space-y-4">
                 <h3 className="text-xs font-bold uppercase tracking-widest text-[#57534E]">
                   Các lớp đang tuyển sinh
                 </h3>
@@ -306,25 +306,25 @@ export default async function HomePage() {
                     className="editorial-card rounded-2xl p-5"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
                         {group.classCode && (
-                          <span className="rounded-md bg-[#8F2D22] px-2 py-0.5 text-xs font-bold text-white">
+                          <span className="shrink-0 rounded-md bg-[#8F2D22] px-2 py-0.5 text-xs font-bold text-white">
                             {group.classCode}
                           </span>
                         )}
-                        <h4 className="font-display text-xl font-bold text-[#1C1917]">
+                        <h4 className="font-display break-words text-xl font-bold text-[#1C1917]">
                           {group.name}
                         </h4>
                       </div>
                       {group.schedule && (
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#244F44]/20 bg-[#EAF3F0] px-3 py-1 text-xs font-semibold text-[#244F44]">
-                          <CalendarDays className="h-3.5 w-3.5" />
-                          {group.schedule}
+                        <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#244F44]/20 bg-[#EAF3F0] px-3 py-1 text-xs font-semibold text-[#244F44]">
+                          <CalendarDays className="h-3.5 w-3.5 shrink-0" />
+                          <span className="break-words">{group.schedule}</span>
                         </span>
                       )}
                     </div>
                     {group.description && (
-                      <p className="mt-2 text-sm leading-relaxed text-[#57534E]">
+                      <p className="mt-2 break-words text-sm leading-relaxed text-[#57534E]">
                         {group.description}
                       </p>
                     )}
@@ -332,7 +332,7 @@ export default async function HomePage() {
                 ))}
               </div>
 
-              <div className="space-y-4">
+              <div className="min-w-0 space-y-4">
                 <h3 className="text-xs font-bold uppercase tracking-widest text-[#57534E]">
                   Thông báo mới nhất
                 </h3>

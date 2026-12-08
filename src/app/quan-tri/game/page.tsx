@@ -148,7 +148,7 @@ export default async function AdminGamePage({
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#244F44] text-white shadow-xs">
                 <Layers className="h-5 w-5" />
               </span>
-              <div>
+              <div className="min-w-0 flex-1">
                 <h2 className="font-display text-lg font-bold text-[#1C1917]">
                   Kho Bộ Thẻ &amp; Câu Thơ (GameDeck)
                 </h2>
@@ -163,7 +163,7 @@ export default async function AdminGamePage({
                 {decks.map((deck) => (
                   <div
                     key={deck.id}
-                    className="rounded-xl border border-[#E5DCCB] bg-[#FAF6EE] p-4"
+                    className="min-w-0 rounded-xl border border-[#E5DCCB] bg-[#FAF6EE] p-4"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="rounded-full bg-[#244F44]/12 px-2.5 py-0.5 text-[11px] font-bold text-[#244F44]">
@@ -190,9 +190,9 @@ export default async function AdminGamePage({
               </div>
             ) : (
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                <div className="rounded-2xl border border-dashed border-[#D8CCB8] bg-[#FAF6EE] p-4">
+                <div className="min-w-0 rounded-2xl border border-dashed border-[#D8CCB8] bg-[#FAF6EE] p-4">
                   <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#8F2D22]">
-                    <Sparkles className="h-3.5 w-3.5" />
+                    <Sparkles className="h-3.5 w-3.5 shrink-0" />
                     Giai đoạn 2 (Sắp triển khai)
                   </p>
                   <p className="mt-1.5 font-semibold text-[#1C1917]">
@@ -202,9 +202,9 @@ export default async function AdminGamePage({
                     AI tạo 1 bộ thẻ Tác phẩm – Tác giả / Biện pháp tu từ → dùng chung cho cả thi đấu tính giây theo mã PIN và học sinh tự lật thẻ ôn thi miễn phí tại <strong>/choi</strong>.
                   </p>
                 </div>
-                <div className="rounded-2xl border border-dashed border-[#D8CCB8] bg-[#FAF6EE] p-4">
+                <div className="min-w-0 rounded-2xl border border-dashed border-[#D8CCB8] bg-[#FAF6EE] p-4">
                   <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#244F44]">
-                    <Sparkles className="h-3.5 w-3.5" />
+                    <Sparkles className="h-3.5 w-3.5 shrink-0" />
                     Giai đoạn 3 (Sắp triển khai)
                   </p>
                   <p className="mt-1.5 font-semibold text-[#1C1917]">
@@ -242,7 +242,7 @@ export default async function AdminGamePage({
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#244F44] text-white shadow-xs">
                   <PlusCircle className="h-5 w-5" />
                 </span>
-                <div>
+                <div className="min-w-0 flex-1">
                   <h2 className="font-display text-lg font-bold text-[#1C1917]">
                     Mở phòng từ Đề sẵn có
                   </h2>
