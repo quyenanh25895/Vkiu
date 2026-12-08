@@ -13,6 +13,7 @@ import {
   deleteGameRoom,
   toggleGameRoomStatus,
 } from "@/app/quan-tri/actions";
+import { AdminActionForm } from "@/components/AdminActionForm";
 import { HostGameBoard } from "@/components/HostGameBoard";
 import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
 import {
@@ -88,7 +89,15 @@ export default async function AdminGameRoomDetailPage({
             </Link>
           )}
 
-          <form action={toggleGameRoomStatus}>
+          <AdminActionForm
+            action={toggleGameRoomStatus}
+            successMessage={
+              isOpen
+                ? `Đã đóng phòng PIN ${room.pinCode}.`
+                : `Đã mở lại phòng PIN ${room.pinCode}!`
+            }
+            pendingMessage="Đang cập nhật phòng..."
+          >
             <input type="hidden" name="id" value={room.id} />
             <input
               type="hidden"
@@ -111,9 +120,13 @@ export default async function AdminGameRoomDetailPage({
                 </>
               )}
             </button>
-          </form>
+          </AdminActionForm>
 
-          <form action={deleteGameRoom}>
+          <AdminActionForm
+            action={deleteGameRoom}
+            successMessage={`Đã xóa phòng PIN ${room.pinCode}.`}
+            pendingMessage="Đang xóa phòng..."
+          >
             <input type="hidden" name="id" value={room.id} />
             <input type="hidden" name="redirectToList" value="1" />
             <ConfirmSubmitButton
@@ -123,7 +136,7 @@ export default async function AdminGameRoomDetailPage({
               <Trash2 className="h-3.5 w-3.5" />
               <span>Xóa phòng</span>
             </ConfirmSubmitButton>
-          </form>
+          </AdminActionForm>
         </div>
       </div>
 

@@ -12,6 +12,7 @@ import {
   updateLesson,
   updateMaterial,
 } from "@/app/quan-tri/actions";
+import { AdminActionForm } from "@/components/AdminActionForm";
 import { DriveFolderImporter } from "@/components/DriveFolderImporter";
 import { AiExamImporter } from "@/components/AiExamImporter";
 import { ClassTargetSelector } from "@/components/ClassTargetSelector";
@@ -107,7 +108,14 @@ export default async function AdminCoursesPage() {
             <BookOpen className="h-5 w-5 text-[#9B3B2E]" />
             1. Thêm Chuyên đề
           </h2>
-          <form action={createCourse} className="mt-4 space-y-3">
+          <AdminActionForm
+            action={createCourse}
+            successMessage="Đã tạo chuyên đề mới!"
+            pendingMessage="Đang tạo chuyên đề..."
+            resetOnSuccess
+            showInlineStatus
+            className="mt-4 space-y-3"
+          >
             <div className="grid gap-3 sm:grid-cols-4">
               <input
                 name="title"
@@ -149,7 +157,7 @@ export default async function AdminCoursesPage() {
                 <Plus className="h-4 w-4" /> Tạo chuyên đề
               </button>
             </div>
-          </form>
+          </AdminActionForm>
         </section>
 
         {/* Block 2: Tạo bài giảng */}
@@ -158,7 +166,14 @@ export default async function AdminCoursesPage() {
             <Video className="h-5 w-5 text-[#2F5D50]" />
             2. Thêm Bài giảng (YouTube)
           </h2>
-          <form action={createLesson} className="mt-4 space-y-3">
+          <AdminActionForm
+            action={createLesson}
+            successMessage="Đã thêm bài giảng mới!"
+            pendingMessage="Đang thêm bài giảng..."
+            resetOnSuccess
+            showInlineStatus
+            className="mt-4 space-y-3"
+          >
             <div className="grid gap-3 sm:grid-cols-2">
               <select
                 name="courseId"
@@ -211,7 +226,7 @@ export default async function AdminCoursesPage() {
                 <Plus className="h-4 w-4" /> Thêm bài giảng
               </button>
             </div>
-          </form>
+          </AdminActionForm>
         </section>
 
         {/* Block 3: Thêm tài liệu Google Drive */}
@@ -220,7 +235,14 @@ export default async function AdminCoursesPage() {
             <FileText className="h-5 w-5 text-amber-700" />
             3. Gắn Tài liệu / Giáo án (Google Drive)
           </h2>
-          <form action={createMaterial} className="mt-4 space-y-3">
+          <AdminActionForm
+            action={createMaterial}
+            successMessage="Đã lưu liên kết tài liệu!"
+            pendingMessage="Đang lưu tài liệu..."
+            resetOnSuccess
+            showInlineStatus
+            className="mt-4 space-y-3"
+          >
             <div className="grid gap-3 sm:grid-cols-2">
               <input
                 name="title"
@@ -283,7 +305,7 @@ export default async function AdminCoursesPage() {
                 <Plus className="h-4 w-4" /> Lưu liên kết tài liệu
               </button>
             </div>
-          </form>
+          </AdminActionForm>
         </section>
       </div>
 
@@ -315,7 +337,12 @@ export default async function AdminCoursesPage() {
                 {course.description && (
                   <p className="mt-1 text-sm text-[#6B635B]">{course.description}</p>
                 )}
-                <form action={updateCourseTarget} className="mt-2.5 flex flex-wrap items-center gap-2">
+                <AdminActionForm
+                  action={updateCourseTarget}
+                  successMessage="Đã cập nhật lớp áp dụng cho chuyên đề!"
+                  pendingMessage="Đang cập nhật..."
+                  className="mt-2.5 flex flex-wrap items-center gap-2"
+                >
                   <input type="hidden" name="id" value={course.id} />
                   <div className="w-full min-w-0 sm:w-auto sm:min-w-64">
                     <ClassTargetSelector
@@ -336,9 +363,13 @@ export default async function AdminCoursesPage() {
                   >
                     Đổi lớp áp dụng
                   </button>
-                </form>
+                </AdminActionForm>
               </div>
-              <form action={deleteCourse}>
+              <AdminActionForm
+                action={deleteCourse}
+                successMessage="Đã xóa chuyên đề."
+                pendingMessage="Đang xóa chuyên đề..."
+              >
                 <input type="hidden" name="id" value={course.id} />
                 <ConfirmSubmitButton
                   confirmMessage={`Xác nhận XÓA chuyên đề "${course.title}"?\n\nToàn bộ ${course.lessons.length} bài giảng và ghi chú học sinh trong chuyên đề này sẽ bị xóa vĩnh viễn!`}
@@ -346,7 +377,7 @@ export default async function AdminCoursesPage() {
                 >
                   <Trash2 className="h-3.5 w-3.5" /> Xóa chuyên đề
                 </ConfirmSubmitButton>
-              </form>
+              </AdminActionForm>
             </div>
 
             <div className="mt-3 space-y-2.5">
@@ -370,7 +401,11 @@ export default async function AdminCoursesPage() {
                           </span>
                         )}
                       </div>
-                      <form action={deleteLesson}>
+                      <AdminActionForm
+                        action={deleteLesson}
+                        successMessage="Đã xóa bài giảng."
+                        pendingMessage="Đang xóa bài giảng..."
+                      >
                         <input type="hidden" name="id" value={lesson.id} />
                         <ConfirmSubmitButton
                           confirmMessage={`Xác nhận xóa bài giảng "${lesson.title}"?`}
@@ -379,7 +414,7 @@ export default async function AdminCoursesPage() {
                         >
                           <Trash2 className="h-4 w-4" />
                         </ConfirmSubmitButton>
-                      </form>
+                      </AdminActionForm>
                     </div>
                     {lesson.materials.length > 0 && (
                       <div className="mt-2 flex flex-wrap gap-2">
@@ -397,7 +432,11 @@ export default async function AdminCoursesPage() {
                               {mat.title}
                               <ExternalLink className="h-3 w-3" />
                             </a>
-                            <form action={deleteMaterial}>
+                            <AdminActionForm
+                              action={deleteMaterial}
+                              successMessage="Đã gỡ tài liệu."
+                              pendingMessage="Đang gỡ tài liệu..."
+                            >
                               <input type="hidden" name="id" value={mat.id} />
                               <ConfirmSubmitButton
                                 confirmMessage={`Gỡ tài liệu "${mat.title}" khỏi hệ thống? (File gốc trên Google Drive vẫn được giữ nguyên.)`}
@@ -406,7 +445,7 @@ export default async function AdminCoursesPage() {
                               >
                                 ×
                               </ConfirmSubmitButton>
-                            </form>
+                            </AdminActionForm>
                           </div>
                         ))}
                       </div>
@@ -416,8 +455,11 @@ export default async function AdminCoursesPage() {
                       <summary className="cursor-pointer text-xs font-semibold text-[#2F5D50] hover:underline">
                         Sửa bài giảng (Link YouTube / Tóm tắt)
                       </summary>
-                      <form
+                      <AdminActionForm
                         action={updateLesson}
+                        successMessage="Đã lưu thay đổi bài giảng!"
+                        pendingMessage="Đang lưu bài giảng..."
+                        showInlineStatus
                         className="mt-2 grid gap-2 rounded-xl border border-[#E4DBCE] bg-white p-3 sm:grid-cols-4"
                       >
                         <input type="hidden" name="id" value={lesson.id} />
@@ -464,7 +506,7 @@ export default async function AdminCoursesPage() {
                             Lưu bài giảng
                           </button>
                         </div>
-                      </form>
+                      </AdminActionForm>
                     </details>
                   </div>
                 ))
@@ -542,7 +584,15 @@ export default async function AdminCoursesPage() {
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <form action={toggleMaterialPublic}>
+                  <AdminActionForm
+                    action={toggleMaterialPublic}
+                    successMessage={
+                      mat.isPublic
+                        ? "Đã chuyển tài liệu sang Nội bộ lớp học."
+                        : "Đã chuyển tài liệu sang Công khai."
+                    }
+                    pendingMessage="Đang cập nhật quyền xem..."
+                  >
                     <input type="hidden" name="id" value={mat.id} />
                     <input type="hidden" name="isPublic" value={mat.isPublic ? "false" : "true"} />
                     <button
@@ -563,8 +613,12 @@ export default async function AdminCoursesPage() {
                         </>
                       )}
                     </button>
-                  </form>
-                  <form action={deleteMaterial}>
+                  </AdminActionForm>
+                  <AdminActionForm
+                    action={deleteMaterial}
+                    successMessage="Đã xóa liên kết tài liệu."
+                    pendingMessage="Đang xóa tài liệu..."
+                  >
                     <input type="hidden" name="id" value={mat.id} />
                     <ConfirmSubmitButton
                       confirmMessage={`Xóa liên kết tài liệu "${mat.title}"? (File gốc trên Google Drive vẫn được giữ nguyên.)`}
@@ -573,7 +627,7 @@ export default async function AdminCoursesPage() {
                     >
                       <Trash2 className="h-4 w-4" />
                     </ConfirmSubmitButton>
-                  </form>
+                  </AdminActionForm>
                 </div>
               </div>
 
@@ -581,8 +635,11 @@ export default async function AdminCoursesPage() {
                 <summary className="cursor-pointer text-xs font-semibold text-[#9B3B2E] hover:underline">
                   Chỉnh sửa thông tin tài liệu này
                 </summary>
-                <form
+                <AdminActionForm
                   action={updateMaterial}
+                  successMessage="Đã lưu thay đổi tài liệu!"
+                  pendingMessage="Đang lưu tài liệu..."
+                  showInlineStatus
                   className="mt-2 grid gap-2 rounded-xl border border-[#EFE8DD] bg-[#FAF7F2] p-3 sm:grid-cols-2"
                 >
                   <input type="hidden" name="id" value={mat.id} />
@@ -653,7 +710,7 @@ export default async function AdminCoursesPage() {
                       Lưu thay đổi
                     </button>
                   </div>
-                </form>
+                </AdminActionForm>
               </details>
             </div>
           ))}

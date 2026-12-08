@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { deleteQuestion, updateQuestion } from "@/app/quan-tri/actions";
+import { AdminActionForm } from "@/components/AdminActionForm";
+import { useAdminToast } from "@/components/AdminToastProvider";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import { RichMarkdownTextarea } from "@/components/RichMarkdownTextarea";
 import { Check, Pencil, Save, Trash2, X } from "lucide-react";
@@ -46,6 +48,7 @@ export function EditableQuestionCard({
       : "A") as "A" | "B" | "C" | "D"
   );
   const [explanation, setExplanation] = useState(question.explanationMarkdown);
+  const { notify } = useAdminToast();
   const [error, setError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -53,27 +56,38 @@ export function EditableQuestionCard({
   function handleSave() {
     setError(null);
     startTransition(async () => {
-      const res = await updateQuestion({
-        id: question.id,
-        quizId,
-        questionType,
-        maxScore,
-        contentMarkdown: content,
-        imageUrl,
-        optionA,
-        optionB,
-        optionC,
-        optionD,
-        correctOption: questionType === "MCQ" ? correctOption : "",
-        explanationMarkdown: explanation,
-      });
+      try {
+        const res = await updateQuestion({
+          id: question.id,
+          quizId,
+          questionType,
+          maxScore,
+          contentMarkdown: content,
+          imageUrl,
+          optionA,
+          optionB,
+          optionC,
+          optionD,
+          correctOption: questionType === "MCQ" ? correctOption : "",
+          explanationMarkdown: explanation,
+        });
 
-      if (res.error) {
-        setError(res.error);
-      } else {
-        setEditing(false);
-        setSavedNotice(true);
-        setTimeout(() => setSavedNotice(false), 2000);
+        if (res.error) {
+          setError(res.error);
+          notify({ type: "error", message: res.error });
+        } else {
+          setEditing(false);
+          setSavedNotice(true);
+          notify({
+            type: "success",
+            message: `Đã lưu chỉnh sửa Câu ${displayNumber}!`,
+          });
+          setTimeout(() => setSavedNotice(false), 2000);
+        }
+      } catch {
+        const errMsg = "Không thể lưu câu hỏi. Vui lòng thử lại.";
+        setError(errMsg);
+        notify({ type: "error", message: errMsg });
       }
     });
   }
@@ -265,22 +279,22 @@ export function EditableQuestionCard({
               </>
             )}
           </button>
-          <form action={deleteQuestion}>
+          <AdminActionForm
+            action={deleteQuestion}
+            successMessage={`Đã xóa Câu ${displayNumber} khỏi đề.`}
+            pendingMessage="Đang xóa câu hỏi..."
+            confirmMessage={`Xác nhận xóa Câu ${displayNumber} khỏi đề này?`}
+          >
             <input type="hidden" name="id" value={question.id} />
             <input type="hidden" name="quizId" value={quizId} />
             <button
               type="submit"
               title="Xóa câu hỏi"
-              onClick={(e) => {
-                if (!window.confirm(`Xác nhận xóa Câu ${displayNumber} khỏi đề này?`)) {
-                  e.preventDefault();
-                }
-              }}
               className="cursor-pointer rounded-lg p-1.5 text-[#8C837A] hover:bg-red-50 hover:text-red-600"
             >
               <Trash2 className="h-4 w-4" />
             </button>
-          </form>
+          </AdminActionForm>
         </div>
       </div>
 

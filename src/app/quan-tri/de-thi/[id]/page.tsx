@@ -6,6 +6,7 @@ import {
   updateQuizPassage,
   updateQuizSettings,
 } from "@/app/quan-tri/actions";
+import { AdminActionForm } from "@/components/AdminActionForm";
 import { BulkQuestionImporter } from "@/components/BulkQuestionImporter";
 import { AiExamImporter } from "@/components/AiExamImporter";
 import { QuestionForm } from "@/components/QuestionForm";
@@ -110,7 +111,13 @@ export default async function AdminQuizDetailPage({
             <Settings2 className="h-4 w-4 text-[#9B3B2E]" />
             Chỉnh sửa tên đề, thời gian làm bài, lịch mở/đóng & phân Khối/Mã lớp
           </summary>
-          <form action={updateQuizSettings} className="mt-4 grid gap-3 sm:grid-cols-2">
+          <AdminActionForm
+            action={updateQuizSettings}
+            successMessage="Đã lưu cài đặt đề thi & cấu hình trộn đề!"
+            pendingMessage="Đang lưu thông tin đề..."
+            showInlineStatus
+            className="mt-4 grid gap-3 sm:grid-cols-2"
+          >
             <input type="hidden" name="quizId" value={quiz.id} />
             <input
               name="title"
@@ -238,7 +245,7 @@ export default async function AdminQuizDetailPage({
                 <Save className="h-3.5 w-3.5" /> Lưu thông tin đề
               </button>
             </div>
-          </form>
+          </AdminActionForm>
         </details>
       </section>
 
@@ -257,7 +264,13 @@ export default async function AdminQuizDetailPage({
         <p className="mt-1 text-xs text-[#6B635B]">
           Ngữ liệu này sẽ hiển thị nổi bật ở đầu trang làm bài để học sinh đọc và trả lời các câu hỏi Đọc hiểu / Làm văn bên dưới.
         </p>
-        <form action={updateQuizPassage} className="mt-3 space-y-3">
+        <AdminActionForm
+          action={updateQuizPassage}
+          successMessage="Đã lưu loại đề và ngữ liệu đọc hiểu chung!"
+          pendingMessage="Đang lưu ngữ liệu..."
+          showInlineStatus
+          className="mt-3 space-y-3"
+        >
           <input type="hidden" name="quizId" value={quiz.id} />
           <div className="flex flex-wrap items-center gap-3">
             <label className="text-xs font-semibold text-[#4A433C]">Loại đề:</label>
@@ -284,7 +297,7 @@ export default async function AdminQuizDetailPage({
           >
             <Save className="h-3.5 w-3.5" /> Lưu Ngữ liệu đọc hiểu
           </button>
-        </form>
+        </AdminActionForm>
       </section>
 
       {/* Form thêm từng câu hỏi (Tự luận hoặc Trắc nghiệm) & Nhập CSV */}
@@ -310,7 +323,14 @@ export default async function AdminQuizDetailPage({
             ↓ Tải file CSV mẫu
           </a>
 
-          <form action={importQuestionsCsv} className="mt-4 space-y-3">
+          <AdminActionForm
+            action={importQuestionsCsv}
+            successMessage="Đã nhập câu hỏi từ file CSV!"
+            pendingMessage="Đang nhập câu hỏi từ CSV..."
+            resetOnSuccess
+            showInlineStatus
+            className="mt-4 space-y-3"
+          >
             <input type="hidden" name="quizId" value={quiz.id} />
             <input
               type="file"
@@ -325,7 +345,7 @@ export default async function AdminQuizDetailPage({
             >
               <Upload className="h-4 w-4" /> Nhập câu hỏi từ CSV
             </button>
-          </form>
+          </AdminActionForm>
         </section>
       </div>
 

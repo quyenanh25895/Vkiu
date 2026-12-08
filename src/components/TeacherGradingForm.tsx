@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useFormStatus } from "react-dom";
 import Link from "next/link";
 import { gradeEssayAttempt } from "@/app/quan-tri/actions";
+import { AdminActionForm } from "@/components/AdminActionForm";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import { extractDriveFileId, getDrivePreviewUrl } from "@/lib/gdrive";
 import { formatScore, groupQuestionsBySection } from "@/lib/utils";
@@ -60,11 +60,12 @@ interface TeacherGradingFormProps {
 function PublishSubmitButtons({
   isPublished,
   nextPendingStudentName,
+  pending,
 }: {
   isPublished: boolean;
   nextPendingStudentName: string | null;
+  pending: boolean;
 }) {
-  const { pending } = useFormStatus();
   return (
     <div className="mt-4 flex flex-wrap items-center gap-3">
       <button
@@ -129,6 +130,7 @@ export function TeacherGradingForm({
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiNotice, setAiNotice] = useState<string | null>(null);
+  const [savingGrade, setSavingGrade] = useState(false);
 
   const hasEssay = useMemo(
     () => questions.some((q) => q.questionType === "ESSAY"),
@@ -338,7 +340,14 @@ export function TeacherGradingForm({
       )}
 
       {/* Form duyệt điểm & công bố chính thức cho học sinh */}
-      <form action={gradeEssayAttempt} className="space-y-5">
+      <AdminActionForm
+        action={gradeEssayAttempt}
+        successMessage="Đã lưu & công bố điểm chính thức cho học sinh!"
+        pendingMessage="Đang lưu điểm & công bố cho học sinh..."
+        showInlineStatus
+        onPendingChange={setSavingGrade}
+        className="space-y-5"
+      >
         <input type="hidden" name="attemptId" value={attemptId} />
 
         {groupQuestionsBySection(questions).map((group, gIdx) => (
@@ -597,9 +606,10 @@ export function TeacherGradingForm({
           <PublishSubmitButtons
             isPublished={isPublished}
             nextPendingStudentName={nextPendingStudentName}
+            pending={savingGrade}
           />
         </section>
-      </form>
+      </AdminActionForm>
     </div>
   );
 }

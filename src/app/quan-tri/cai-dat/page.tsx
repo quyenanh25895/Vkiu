@@ -1,5 +1,6 @@
 import { getSiteSettings } from "@/lib/site-settings";
 import { saveSiteSettings } from "@/app/quan-tri/actions";
+import { AdminActionForm } from "@/components/AdminActionForm";
 import { ChangePasswordForm } from "@/components/ChangePasswordForm";
 import { KeyRound, Save, Settings } from "lucide-react";
 
@@ -25,7 +26,13 @@ export default async function AdminSettingsPage() {
           <Settings className="h-5 w-5 text-[#9B3B2E]" />
           Thông tin giáo viên & Hiển thị công khai
         </h2>
-        <form action={saveSiteSettings} className="mt-4 space-y-4">
+        <AdminActionForm
+          action={saveSiteSettings}
+          successMessage="Đã lưu thông tin trang chủ thành công!"
+          pendingMessage="Đang lưu cài đặt trang chủ..."
+          showInlineStatus
+          className="mt-4 space-y-4"
+        >
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-[#4A433C]">
@@ -145,7 +152,7 @@ export default async function AdminSettingsPage() {
             <Save className="h-4 w-4" />
             Lưu thông tin trang chủ
           </button>
-        </form>
+        </AdminActionForm>
       </section>
 
       {/* Form đổi mật khẩu giáo viên */}

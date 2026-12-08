@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GRADE_LEVELS } from "@/lib/utils";
 
 export interface ClassGroupOption {
@@ -71,9 +71,28 @@ export function ClassTargetSelector({
   onChangeTarget,
   compact = false,
 }: ClassTargetSelectorProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const [grade, setGrade] = useState(defaultGrade);
   const [classGroupId, setClassGroupId] = useState(defaultClassGroupId);
   const [courseId, setCourseId] = useState(defaultCourseId);
+
+  // Đồng bộ lại state controlled khi form cha gọi form.reset() sau khi tạo mới thành công
+  useEffect(() => {
+    const form = containerRef.current?.closest("form");
+    if (!form) return;
+    const handleReset = () => {
+      setGrade(defaultGrade);
+      setClassGroupId(defaultClassGroupId);
+      setCourseId(defaultCourseId);
+      onChangeTarget?.({
+        targetGrade: defaultGrade,
+        classGroupId: defaultClassGroupId,
+        courseId: defaultCourseId,
+      });
+    };
+    form.addEventListener("reset", handleReset);
+    return () => form.removeEventListener("reset", handleReset);
+  }, [defaultGrade, defaultClassGroupId, defaultCourseId, onChangeTarget]);
 
   const filteredClasses = grade
     ? classGroups.filter((cg) => !cg.gradeLevel || cg.gradeLevel === grade)
@@ -155,7 +174,7 @@ export function ClassTargetSelector({
     : "grid gap-2.5 sm:grid-cols-2";
 
   return (
-    <div className={gridCols}>
+    <div ref={containerRef} className={gridCols}>
       <div className="min-w-0">
         {!compact && (
           <label className="mb-1 block text-xs font-semibold text-[#544C44]">

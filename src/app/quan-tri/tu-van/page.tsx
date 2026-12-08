@@ -4,6 +4,7 @@ import {
   deleteAnnouncement,
   updateConsultationStatus,
 } from "@/app/quan-tri/actions";
+import { AdminActionForm } from "@/components/AdminActionForm";
 import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
 import { CONSULTATION_STATUS_LABELS, formatDateTimeVN } from "@/lib/utils";
 import { Megaphone, MessageSquare, Plus, Trash2 } from "lucide-react";
@@ -57,7 +58,12 @@ export default async function AdminConsultationsPage() {
                     {formatDateTimeVN(item.createdAt)}
                   </td>
                   <td className="py-3">
-                    <form action={updateConsultationStatus} className="flex items-center gap-1.5">
+                    <AdminActionForm
+                      action={updateConsultationStatus}
+                      successMessage="Đã cập nhật trạng thái tư vấn!"
+                      pendingMessage="Đang lưu trạng thái..."
+                      className="flex items-center gap-1.5"
+                    >
                       <input type="hidden" name="id" value={item.id} />
                       <select
                         name="status"
@@ -76,7 +82,7 @@ export default async function AdminConsultationsPage() {
                       >
                         Lưu
                       </button>
-                    </form>
+                    </AdminActionForm>
                   </td>
                 </tr>
               ))}
@@ -92,7 +98,14 @@ export default async function AdminConsultationsPage() {
             <Megaphone className="h-5 w-5 text-[#2F5D50]" />
             Đăng thông báo / Lịch khai giảng mới
           </h2>
-          <form action={createAnnouncement} className="mt-4 space-y-3">
+          <AdminActionForm
+            action={createAnnouncement}
+            successMessage="Đã đăng thông báo mới!"
+            pendingMessage="Đang đăng thông báo..."
+            resetOnSuccess
+            showInlineStatus
+            className="mt-4 space-y-3"
+          >
             <input
               name="title"
               required
@@ -127,7 +140,7 @@ export default async function AdminConsultationsPage() {
             >
               <Plus className="h-4 w-4" /> Đăng thông báo
             </button>
-          </form>
+          </AdminActionForm>
         </section>
 
         <section className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs">
@@ -148,7 +161,11 @@ export default async function AdminConsultationsPage() {
                   </p>
                   <p className="mt-1 text-xs text-[#544C44]">{a.content}</p>
                 </div>
-                <form action={deleteAnnouncement}>
+                <AdminActionForm
+                  action={deleteAnnouncement}
+                  successMessage="Đã xóa thông báo."
+                  pendingMessage="Đang xóa thông báo..."
+                >
                   <input type="hidden" name="id" value={a.id} />
                   <ConfirmSubmitButton
                     confirmMessage={`Xác nhận xóa thông báo "${a.title}"?`}
@@ -157,7 +174,7 @@ export default async function AdminConsultationsPage() {
                   >
                     <Trash2 className="h-4 w-4" />
                   </ConfirmSubmitButton>
-                </form>
+                </AdminActionForm>
               </li>
             ))}
           </ul>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { createQuiz, deleteQuiz } from "@/app/quan-tri/actions";
+import { AdminActionForm } from "@/components/AdminActionForm";
 import { AiExamImporter } from "@/components/AiExamImporter";
 import { ClassTargetSelector } from "@/components/ClassTargetSelector";
 import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
@@ -77,7 +78,14 @@ export default async function AdminQuizzesPage() {
           <ClipboardList className="h-5 w-5 text-[#9B3B2E]" />
           Tạo đề luyện tập mới
         </h2>
-        <form action={createQuiz} className="mt-4 grid gap-3 sm:grid-cols-2">
+        <AdminActionForm
+          action={createQuiz}
+          successMessage="Đã tạo đề luyện tập mới!"
+          pendingMessage="Đang tạo đề luyện tập..."
+          resetOnSuccess
+          showInlineStatus
+          className="mt-4 grid gap-3 sm:grid-cols-2"
+        >
           <input
             name="title"
             required
@@ -181,7 +189,7 @@ export default async function AdminQuizzesPage() {
               <Plus className="h-4 w-4" /> Tạo đề luyện tập
             </button>
           </div>
-        </form>
+        </AdminActionForm>
       </section>
 
       {/* Danh sách đề */}
@@ -255,7 +263,11 @@ export default async function AdminQuizzesPage() {
               >
                 <Edit3 className="h-3.5 w-3.5" /> Soạn / Nhập câu hỏi ({quiz._count.questions})
               </Link>
-              <form action={deleteQuiz}>
+              <AdminActionForm
+                action={deleteQuiz}
+                successMessage="Đã xóa đề luyện tập."
+                pendingMessage="Đang xóa đề..."
+              >
                 <input type="hidden" name="id" value={quiz.id} />
                 <ConfirmSubmitButton
                   confirmMessage={`Xác nhận XÓA VĨNH VIỄN đề "${quiz.title}"?\n\nToàn bộ ${quiz._count.questions} câu hỏi, ${quiz._count.attempts} lượt bài làm học sinh${quiz._count.gameRooms > 0 ? ` và ${quiz._count.gameRooms} phòng Đấu trường Game (kèm bảng xếp hạng)` : ""} thuộc đề này sẽ bị xóa và không thể khôi phục!`}
@@ -263,7 +275,7 @@ export default async function AdminQuizzesPage() {
                 >
                   <Trash2 className="h-3.5 w-3.5" /> Xóa đề
                 </ConfirmSubmitButton>
-              </form>
+              </AdminActionForm>
             </div>
           </article>
         ))}

@@ -7,6 +7,7 @@ import {
   toggleStudentActive,
   updateStudentClassGroup,
 } from "@/app/quan-tri/actions";
+import { AdminActionForm } from "@/components/AdminActionForm";
 import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
 import { GRADE_LEVELS } from "@/lib/utils";
 import { KeyRound, Lock, Plus, Trash2, Unlock, UserPlus } from "lucide-react";
@@ -47,7 +48,14 @@ export default async function AdminStudentsPage() {
             <UserPlus className="h-5 w-5 text-[#9B3B2E]" />
             Tạo tài khoản học sinh mới
           </h2>
-          <form action={createStudent} className="mt-4 space-y-3">
+          <AdminActionForm
+            action={createStudent}
+            successMessage="Đã tạo tài khoản học sinh mới!"
+            pendingMessage="Đang tạo tài khoản..."
+            resetOnSuccess
+            showInlineStatus
+            className="mt-4 space-y-3"
+          >
             <div className="grid gap-3 sm:grid-cols-2">
               <input
                 name="fullName"
@@ -96,14 +104,21 @@ export default async function AdminStudentsPage() {
               <Plus className="h-4 w-4" />
               Tạo tài khoản
             </button>
-          </form>
+          </AdminActionForm>
         </section>
 
         <section className="rounded-2xl border border-[#E8E1D5] bg-white p-5 shadow-xs">
           <h2 className="font-literary text-lg font-bold text-[#1F2421]">
             Quản lý Khối lớp & Mã lớp (VD: 12-A, 12-B)
           </h2>
-          <form action={createClassGroup} className="mt-4 space-y-3">
+          <AdminActionForm
+            action={createClassGroup}
+            successMessage="Đã thêm lớp học mới!"
+            pendingMessage="Đang tạo lớp..."
+            resetOnSuccess
+            showInlineStatus
+            className="mt-4 space-y-3"
+          >
             <div className="grid gap-2.5 sm:grid-cols-3">
               <select
                 name="gradeLevel"
@@ -149,7 +164,7 @@ export default async function AdminStudentsPage() {
               <Plus className="h-4 w-4" />
               Thêm mã lớp mới
             </button>
-          </form>
+          </AdminActionForm>
 
           <ul className="mt-4 divide-y divide-[#F0E9DE]">
             {classGroups.map((cg) => (
@@ -170,7 +185,11 @@ export default async function AdminStudentsPage() {
                     ({cg._count.users} HS) {cg.schedule ? `• ${cg.schedule}` : ""}
                   </span>
                 </div>
-                <form action={deleteClassGroup}>
+                <AdminActionForm
+                  action={deleteClassGroup}
+                  successMessage="Đã xóa lớp học."
+                  pendingMessage="Đang xóa lớp..."
+                >
                   <input type="hidden" name="id" value={cg.id} />
                   <ConfirmSubmitButton
                     confirmMessage={`Xác nhận xóa lớp "${cg.name}"?\n\n(${cg._count.users} học sinh trong lớp sẽ chuyển về trạng thái "Chưa phân lớp", tài khoản và bài làm không bị xóa.)`}
@@ -179,7 +198,7 @@ export default async function AdminStudentsPage() {
                   >
                     <Trash2 className="h-4 w-4" />
                   </ConfirmSubmitButton>
-                </form>
+                </AdminActionForm>
               </li>
             ))}
           </ul>
@@ -210,7 +229,12 @@ export default async function AdminStudentsPage() {
                     <p className="text-xs text-[#6B635B]">@{st.username}</p>
                   </td>
                   <td className="py-3 pr-4">
-                    <form action={updateStudentClassGroup} className="flex items-center gap-1.5">
+                    <AdminActionForm
+                      action={updateStudentClassGroup}
+                      successMessage={`Đã cập nhật lớp cho ${st.fullName}!`}
+                      pendingMessage="Đang lưu lớp..."
+                      className="flex items-center gap-1.5"
+                    >
                       <input type="hidden" name="id" value={st.id} />
                       <select
                         name="classGroupId"
@@ -230,7 +254,7 @@ export default async function AdminStudentsPage() {
                       >
                         Lưu
                       </button>
-                    </form>
+                    </AdminActionForm>
                   </td>
                   <td className="py-3 pr-4 text-xs font-medium text-[#3A332C]">
                     {st._count.attempts} bài
@@ -248,7 +272,15 @@ export default async function AdminStudentsPage() {
                   </td>
                   <td className="py-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      <form action={toggleStudentActive}>
+                      <AdminActionForm
+                        action={toggleStudentActive}
+                        successMessage={
+                          st.isActive
+                            ? `Đã khóa tài khoản ${st.fullName}.`
+                            : `Đã mở khóa tài khoản ${st.fullName}.`
+                        }
+                        pendingMessage="Đang cập nhật trạng thái..."
+                      >
                         <input type="hidden" name="id" value={st.id} />
                         <input type="hidden" name="isActive" value={st.isActive ? "false" : "true"} />
                         <button
@@ -269,9 +301,15 @@ export default async function AdminStudentsPage() {
                             </>
                           )}
                         </button>
-                      </form>
+                      </AdminActionForm>
 
-                      <form action={resetStudentPassword} className="flex items-center gap-1">
+                      <AdminActionForm
+                        action={resetStudentPassword}
+                        successMessage={`Đã đặt lại mật khẩu cho ${st.fullName}!`}
+                        pendingMessage="Đang đặt lại mật khẩu..."
+                        resetOnSuccess
+                        className="flex items-center gap-1"
+                      >
                         <input type="hidden" name="id" value={st.id} />
                         <input
                           name="newPassword"
@@ -286,7 +324,7 @@ export default async function AdminStudentsPage() {
                         >
                           <KeyRound className="h-3.5 w-3.5" /> Đặt lại
                         </button>
-                      </form>
+                      </AdminActionForm>
                     </div>
                   </td>
                 </tr>

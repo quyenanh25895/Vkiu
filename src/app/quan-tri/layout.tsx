@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireTeacher } from "@/lib/auth-guard";
 import { getSiteSettings } from "@/lib/site-settings";
 import { Navbar } from "@/components/Navbar";
+import { AdminToastProvider } from "@/components/AdminToastProvider";
 import {
   BarChart3,
   BookOpen,
@@ -72,7 +73,9 @@ export default async function AdminLayout({
           </div>
         </aside>
 
-        <main className="min-w-0 flex-1">{children}</main>
+        <main className="min-w-0 flex-1">
+          <AdminToastProvider>{children}</AdminToastProvider>
+        </main>
       </div>
     </div>
   );

@@ -9,6 +9,7 @@ import {
   deleteGameRoom,
   toggleGameRoomStatus,
 } from "@/app/quan-tri/actions";
+import { AdminActionForm } from "@/components/AdminActionForm";
 import { AdminGameTabs } from "@/components/AdminGameTabs";
 import { AiGameGenerator } from "@/components/AiGameGenerator";
 import { ExistingQuizRoomForm } from "@/components/ExistingQuizRoomForm";
@@ -343,7 +344,15 @@ export default async function AdminGamePage({
                           <span>Màn hình chiếu &amp; BXH</span>
                         </Link>
 
-                        <form action={toggleGameRoomStatus}>
+                        <AdminActionForm
+                          action={toggleGameRoomStatus}
+                          successMessage={
+                            isOpen
+                              ? `Đã đóng phòng PIN ${room.pinCode}.`
+                              : `Đã mở lại phòng PIN ${room.pinCode}!`
+                          }
+                          pendingMessage="Đang cập nhật phòng..."
+                        >
                           <input type="hidden" name="id" value={room.id} />
                           <input
                             type="hidden"
@@ -366,9 +375,13 @@ export default async function AdminGamePage({
                               </>
                             )}
                           </button>
-                        </form>
+                        </AdminActionForm>
 
-                        <form action={deleteGameRoom}>
+                        <AdminActionForm
+                          action={deleteGameRoom}
+                          successMessage={`Đã xóa phòng PIN ${room.pinCode}.`}
+                          pendingMessage="Đang xóa phòng..."
+                        >
                           <input type="hidden" name="id" value={room.id} />
                           <ConfirmSubmitButton
                             confirmMessage={`Xóa phòng PIN ${room.pinCode} cùng toàn bộ bảng xếp hạng của phòng này? (Đề gốc không bị xóa)`}
@@ -378,7 +391,7 @@ export default async function AdminGamePage({
                             <Trash2 className="h-3.5 w-3.5" />
                             <span>Xóa</span>
                           </ConfirmSubmitButton>
-                        </form>
+                        </AdminActionForm>
                       </div>
                     </div>
                   );

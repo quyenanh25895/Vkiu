@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createQuestion } from "@/app/quan-tri/actions";
+import { AdminActionForm } from "@/components/AdminActionForm";
 import { FileText, ListChecks, Plus } from "lucide-react";
 
 export function QuestionForm({
@@ -48,7 +49,14 @@ export function QuestionForm({
         </div>
       </div>
 
-      <form action={createQuestion} className="mt-4 space-y-3">
+      <AdminActionForm
+        action={createQuestion}
+        successMessage="Đã thêm câu hỏi mới vào đề!"
+        pendingMessage="Đang lưu câu hỏi..."
+        resetOnSuccess
+        showInlineStatus
+        className="mt-4 space-y-3"
+      >
         <input type="hidden" name="quizId" value={quizId} />
         <input type="hidden" name="questionType" value={questionType} />
 
@@ -168,7 +176,7 @@ export function QuestionForm({
             ? "Thêm câu Tự luận / Đọc hiểu"
             : "Thêm câu Trắc nghiệm"}
         </button>
-      </form>
+      </AdminActionForm>
     </section>
   );
 }

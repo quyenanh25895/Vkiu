@@ -107,6 +107,15 @@ const announcementSchema = z.object({
   isPinned: z.boolean().default(false),
 });
 
+function isPrismaUniqueError(err: unknown): boolean {
+  return (
+    typeof err === "object" &&
+    err !== null &&
+    "code" in err &&
+    (err as { code?: unknown }).code === "P2002"
+  );
+}
+
 // ============ PHÂN LỚP & HỌC SINH ============
 
 export async function createClassGroup(formData: FormData) {
@@ -118,22 +127,33 @@ export async function createClassGroup(formData: FormData) {
     description: formData.get("description") ?? "",
     schedule: formData.get("schedule") ?? "",
   });
-  if (!parsed.success) return;
+  if (!parsed.success) {
+    return { ok: false, error: "Tên lớp phải có ít nhất 2 ký tự." };
+  }
 
-  await prisma.classGroup.create({ data: parsed.data });
+  try {
+    await prisma.classGroup.create({ data: parsed.data });
+  } catch (err) {
+    if (isPrismaUniqueError(err)) {
+      return { ok: false, error: "Tên lớp này đã tồn tại. Vui lòng chọn tên khác." };
+    }
+    throw err;
+  }
   revalidatePath("/quan-tri/hoc-sinh");
   revalidatePath("/quan-tri/chuyen-de");
   revalidatePath("/quan-tri/de-thi");
   revalidatePath("/");
+  return { ok: true, message: `Đã tạo lớp "${parsed.data.name}" thành công!` };
 }
 
 export async function deleteClassGroup(formData: FormData) {
   await requireTeacher();
   const id = idSchema.safeParse(formData.get("id"));
-  if (!id.success) return;
+  if (!id.success) return { ok: false, error: "Không xác định được lớp cần xóa." };
   await prisma.classGroup.delete({ where: { id: id.data } });
   revalidatePath("/quan-tri/hoc-sinh");
   revalidatePath("/");
+  return { ok: true, message: "Đã xóa lớp học thành công." };
 }
 
 export async function createStudent(formData: FormData) {
@@ -145,28 +165,48 @@ export async function createStudent(formData: FormData) {
     password: formData.get("password"),
     classGroupId: formData.get("classGroupId") ?? "",
   });
-  if (!parsed.success) return;
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error:
+        "Vui lòng nhập đủ họ tên (≥2 ký tự), tên đăng nhập (≥3 ký tự, không dấu/khoảng trắng) và mật khẩu (≥4 ký tự).",
+    };
+  }
 
   const passwordHash = await bcrypt.hash(parsed.data.password, 10);
-  await prisma.user.create({
-    data: {
-      fullName: parsed.data.fullName,
-      username: parsed.data.username,
-      email: parsed.data.email || null,
-      passwordHash,
-      role: "STUDENT",
-      isActive: true,
-      classGroupId: parsed.data.classGroupId || null,
-    },
-  });
+  try {
+    await prisma.user.create({
+      data: {
+        fullName: parsed.data.fullName,
+        username: parsed.data.username,
+        email: parsed.data.email || null,
+        passwordHash,
+        role: "STUDENT",
+        isActive: true,
+        classGroupId: parsed.data.classGroupId || null,
+      },
+    });
+  } catch (err) {
+    if (isPrismaUniqueError(err)) {
+      return {
+        ok: false,
+        error: "Tên đăng nhập hoặc email này đã được dùng cho tài khoản khác.",
+      };
+    }
+    throw err;
+  }
   revalidatePath("/quan-tri/hoc-sinh");
   revalidatePath("/quan-tri");
+  return {
+    ok: true,
+    message: `Đã cấp tài khoản cho học sinh "${parsed.data.fullName}" (${parsed.data.username})!`,
+  };
 }
 
 export async function toggleStudentActive(formData: FormData) {
   await requireTeacher();
   const id = idSchema.safeParse(formData.get("id"));
-  if (!id.success) return;
+  if (!id.success) return { ok: false, error: "Không xác định được tài khoản." };
   const nextActive = formData.get("isActive") === "true";
 
   await prisma.user.update({
@@ -174,12 +214,18 @@ export async function toggleStudentActive(formData: FormData) {
     data: { isActive: nextActive },
   });
   revalidatePath("/quan-tri/hoc-sinh");
+  return {
+    ok: true,
+    message: nextActive
+      ? "Đã mở khóa tài khoản học sinh."
+      : "Đã khóa tài khoản học sinh.",
+  };
 }
 
 export async function updateStudentClassGroup(formData: FormData) {
   await requireTeacher();
   const id = idSchema.safeParse(formData.get("id"));
-  if (!id.success) return;
+  if (!id.success) return { ok: false, error: "Không xác định được học sinh." };
   const classGroupId = String(formData.get("classGroupId") || "").trim() || null;
 
   await prisma.user.update({
@@ -187,6 +233,7 @@ export async function updateStudentClassGroup(formData: FormData) {
     data: { classGroupId },
   });
   revalidatePath("/quan-tri/hoc-sinh");
+  return { ok: true, message: "Đã cập nhật lớp học cho học sinh!" };
 }
 
 export async function resetStudentPassword(formData: FormData) {
@@ -200,7 +247,9 @@ export async function resetStudentPassword(formData: FormData) {
       id: formData.get("id"),
       newPassword: formData.get("newPassword"),
     });
-  if (!parsed.success) return;
+  if (!parsed.success) {
+    return { ok: false, error: "Mật khẩu mới phải có ít nhất 4 ký tự." };
+  }
 
   const passwordHash = await bcrypt.hash(parsed.data.newPassword, 10);
   await prisma.user.update({
@@ -208,6 +257,7 @@ export async function resetStudentPassword(formData: FormData) {
     data: { passwordHash },
   });
   revalidatePath("/quan-tri/hoc-sinh");
+  return { ok: true, message: "Đã đặt lại mật khẩu học sinh thành công!" };
 }
 
 // ============ CHUYÊN ĐỀ, BÀI GIẢNG & TÀI LIỆU GOOGLE DRIVE ============
@@ -222,7 +272,9 @@ export async function createCourse(formData: FormData) {
     targetGrade: formData.get("targetGrade") ?? "",
     classGroupId: formData.get("classGroupId") ?? "",
   });
-  if (!parsed.success) return;
+  if (!parsed.success) {
+    return { ok: false, error: "Tên chuyên đề phải có ít nhất 2 ký tự." };
+  }
 
   await prisma.course.create({
     data: {
@@ -236,12 +288,13 @@ export async function createCourse(formData: FormData) {
   });
   revalidatePath("/quan-tri/chuyen-de");
   revalidatePath("/lop-hoc");
+  return { ok: true, message: `Đã tạo chuyên đề "${parsed.data.title}"!` };
 }
 
 export async function updateCourseTarget(formData: FormData) {
   await requireTeacher();
   const id = idSchema.safeParse(formData.get("id"));
-  if (!id.success) return;
+  if (!id.success) return { ok: false, error: "Không xác định được chuyên đề." };
   const targetGrade = String(formData.get("targetGrade") || "").trim();
   const classGroupId = String(formData.get("classGroupId") || "").trim() || null;
 
@@ -251,15 +304,17 @@ export async function updateCourseTarget(formData: FormData) {
   });
   revalidatePath("/quan-tri/chuyen-de");
   revalidatePath("/lop-hoc");
+  return { ok: true, message: "Đã cập nhật phân khối/lớp cho chuyên đề!" };
 }
 
 export async function deleteCourse(formData: FormData) {
   await requireTeacher();
   const id = idSchema.safeParse(formData.get("id"));
-  if (!id.success) return;
+  if (!id.success) return { ok: false, error: "Không xác định được chuyên đề." };
   await prisma.course.delete({ where: { id: id.data } });
   revalidatePath("/quan-tri/chuyen-de");
   revalidatePath("/lop-hoc");
+  return { ok: true, message: "Đã xóa chuyên đề thành công." };
 }
 
 export async function createLesson(formData: FormData) {
@@ -272,7 +327,12 @@ export async function createLesson(formData: FormData) {
     summaryMarkdown: formData.get("summaryMarkdown") ?? "",
     isPublic: formData.get("isPublic") === "on",
   });
-  if (!parsed.success) return;
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: "Vui lòng chọn chuyên đề và nhập tên bài giảng (≥2 ký tự).",
+    };
+  }
 
   await prisma.lesson.create({
     data: {
@@ -287,15 +347,17 @@ export async function createLesson(formData: FormData) {
   revalidatePath("/quan-tri/chuyen-de");
   revalidatePath("/lop-hoc");
   revalidatePath("/");
+  return { ok: true, message: `Đã thêm bài giảng "${parsed.data.title}"!` };
 }
 
 export async function deleteLesson(formData: FormData) {
   await requireTeacher();
   const id = idSchema.safeParse(formData.get("id"));
-  if (!id.success) return;
+  if (!id.success) return { ok: false, error: "Không xác định được bài giảng." };
   await prisma.lesson.delete({ where: { id: id.data } });
   revalidatePath("/quan-tri/chuyen-de");
   revalidatePath("/lop-hoc");
+  return { ok: true, message: "Đã xóa bài giảng thành công." };
 }
 
 export async function createMaterial(formData: FormData) {
@@ -310,7 +372,12 @@ export async function createMaterial(formData: FormData) {
     targetGrade: formData.get("targetGrade") ?? "",
     classGroupId: formData.get("classGroupId") ?? "",
   });
-  if (!parsed.success) return;
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: "Vui lòng nhập tên tài liệu (≥2 ký tự) và dán link Google Drive hợp lệ.",
+    };
+  }
 
   const driveFileId = extractDriveFileId(parsed.data.driveUrl);
 
@@ -331,17 +398,19 @@ export async function createMaterial(formData: FormData) {
   revalidatePath("/quan-tri/chuyen-de");
   revalidatePath("/tai-lieu-mien-phi");
   revalidatePath("/lop-hoc");
+  return { ok: true, message: `Đã thêm tài liệu "${parsed.data.title}"!` };
 }
 
 export async function deleteMaterial(formData: FormData) {
   await requireTeacher();
   const id = idSchema.safeParse(formData.get("id"));
-  if (!id.success) return;
+  if (!id.success) return { ok: false, error: "Không xác định được tài liệu." };
   await prisma.material.delete({ where: { id: id.data } });
   revalidatePath("/");
   revalidatePath("/quan-tri/chuyen-de");
   revalidatePath("/tai-lieu-mien-phi");
   revalidatePath("/lop-hoc");
+  return { ok: true, message: "Đã xóa tài liệu thành công." };
 }
 
 export async function updateMaterial(formData: FormData) {
@@ -369,7 +438,12 @@ export async function updateMaterial(formData: FormData) {
       targetGrade: formData.get("targetGrade") ?? "",
       classGroupId: formData.get("classGroupId") ?? "",
     });
-  if (!parsed.success) return;
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: "Tên tài liệu (≥2 ký tự) hoặc link Google Drive chưa hợp lệ.",
+    };
+  }
 
   const driveFileId = extractDriveFileId(parsed.data.driveUrl);
   await prisma.material.update({
@@ -390,12 +464,13 @@ export async function updateMaterial(formData: FormData) {
   revalidatePath("/quan-tri/chuyen-de");
   revalidatePath("/tai-lieu-mien-phi");
   revalidatePath("/lop-hoc");
+  return { ok: true, message: "Đã lưu thay đổi tài liệu!" };
 }
 
 export async function toggleMaterialPublic(formData: FormData) {
   await requireTeacher();
   const id = idSchema.safeParse(formData.get("id"));
-  if (!id.success) return;
+  if (!id.success) return { ok: false, error: "Không xác định được tài liệu." };
   const nextPublic = formData.get("isPublic") === "true";
 
   await prisma.material.update({
@@ -406,6 +481,12 @@ export async function toggleMaterialPublic(formData: FormData) {
   revalidatePath("/quan-tri/chuyen-de");
   revalidatePath("/tai-lieu-mien-phi");
   revalidatePath("/lop-hoc");
+  return {
+    ok: true,
+    message: nextPublic
+      ? "Đã chuyển tài liệu sang Công khai (khách tải được)."
+      : "Đã chuyển tài liệu sang Nội bộ lớp học.",
+  };
 }
 
 const bulkMaterialItemSchema = z.object({
@@ -509,7 +590,9 @@ export async function createQuiz(formData: FormData) {
     openAt: formData.get("openAt") ?? "",
     closeAt: formData.get("closeAt") ?? "",
   });
-  if (!parsed.success) return;
+  if (!parsed.success) {
+    return { ok: false, error: "Vui lòng nhập tên đề luyện tập (≥2 ký tự) và thời gian hợp lệ." };
+  }
 
   const createdQuiz = await prisma.quiz.create({
     data: {
@@ -538,6 +621,7 @@ export async function createQuiz(formData: FormData) {
 
   revalidatePath("/quan-tri/de-thi");
   revalidatePath("/lop-hoc");
+  return { ok: true, message: `Đã tạo đề "${parsed.data.title}" thành công!` };
 }
 
 export async function updateQuizPassage(formData: FormData) {
@@ -553,7 +637,9 @@ export async function updateQuizPassage(formData: FormData) {
       examType: formData.get("examType") ?? "MIXED",
       passageMarkdown: formData.get("passageMarkdown") ?? "",
     });
-  if (!parsed.success) return;
+  if (!parsed.success) {
+    return { ok: false, error: "Nội dung ngữ liệu không hợp lệ (tối đa 30.000 ký tự)." };
+  }
 
   await prisma.quiz.update({
     where: { id: parsed.data.quizId },
@@ -564,12 +650,13 @@ export async function updateQuizPassage(formData: FormData) {
   });
   revalidatePath(`/quan-tri/de-thi/${parsed.data.quizId}`);
   revalidatePath(`/lop-hoc/bai-tap/${parsed.data.quizId}`);
+  return { ok: true, message: "Đã lưu loại đề và ngữ liệu đọc hiểu chung!" };
 }
 
 export async function deleteQuiz(formData: FormData) {
   await requireTeacher();
   const id = idSchema.safeParse(formData.get("id"));
-  if (!id.success) return;
+  if (!id.success) return { ok: false, error: "Không xác định được đề cần xóa." };
 
   const attemptIds = await prisma.quizAttempt.findMany({
     where: { quizId: id.data },
@@ -592,6 +679,7 @@ export async function deleteQuiz(formData: FormData) {
   revalidatePath("/quan-tri");
   revalidatePath("/quan-tri/thong-ke");
   revalidatePath("/lop-hoc");
+  return { ok: true, message: "Đã xóa đề luyện tập thành công." };
 }
 
 export async function createQuestion(formData: FormData) {
@@ -613,7 +701,9 @@ export async function createQuestion(formData: FormData) {
         : String(formData.get("correctOption") || "A").toUpperCase(),
     explanationMarkdown: formData.get("explanationMarkdown") ?? "",
   });
-  if (!parsed.success) return;
+  if (!parsed.success) {
+    return { ok: false, error: "Vui lòng nhập nội dung câu hỏi và điểm số hợp lệ." };
+  }
 
   if (
     parsed.data.questionType === "MCQ" &&
@@ -623,7 +713,10 @@ export async function createQuestion(formData: FormData) {
       !parsed.data.optionD ||
       !parsed.data.correctOption)
   ) {
-    return;
+    return {
+      ok: false,
+      error: "Câu trắc nghiệm cần điền đủ cả 4 phương án A, B, C, D và chọn đáp án đúng.",
+    };
   }
 
   const count = await prisma.question.count({ where: { quizId: parsed.data.quizId } });
@@ -645,13 +738,14 @@ export async function createQuestion(formData: FormData) {
     },
   });
   revalidatePath(`/quan-tri/de-thi/${parsed.data.quizId}`);
+  return { ok: true, message: `Đã thêm Câu ${count + 1} vào đề thi!` };
 }
 
 export async function gradeEssayAttempt(formData: FormData) {
   await requireTeacher();
   const attemptId = String(formData.get("attemptId") || "");
   const teacherFeedback = String(formData.get("teacherFeedback") || "").trim();
-  if (!attemptId) return;
+  if (!attemptId) return { ok: false, error: "Không xác định được bài làm cần chấm." };
 
   const attempt = await prisma.quizAttempt.findUnique({
     where: { id: attemptId },
@@ -659,7 +753,9 @@ export async function gradeEssayAttempt(formData: FormData) {
       quiz: { include: { questions: { orderBy: { order: "asc" } } } },
     },
   });
-  if (!attempt || attempt.status !== "SUBMITTED") return;
+  if (!attempt || attempt.status !== "SUBMITTED") {
+    return { ok: false, error: "Bài làm không tồn tại hoặc chưa được nộp." };
+  }
 
   let answers: Record<string, unknown> = {};
   try {
@@ -742,15 +838,23 @@ export async function gradeEssayAttempt(formData: FormData) {
     }
     redirect(`/quan-tri/thong-ke?quizId=${attempt.quizId}`);
   }
+
+  return {
+    ok: true,
+    message: "Đã lưu & công bố điểm chính thức cho học sinh!",
+  };
 }
 
 export async function deleteQuestion(formData: FormData) {
   await requireTeacher();
   const id = idSchema.safeParse(formData.get("id"));
   const quizId = idSchema.safeParse(formData.get("quizId"));
-  if (!id.success || !quizId.success) return;
+  if (!id.success || !quizId.success) {
+    return { ok: false, error: "Không xác định được câu hỏi cần xóa." };
+  }
   await prisma.question.delete({ where: { id: id.data } });
   revalidatePath(`/quan-tri/de-thi/${quizId.data}`);
+  return { ok: true, message: "Đã xóa câu hỏi khỏi đề." };
 }
 
 export async function updateQuestion(
@@ -1065,7 +1169,9 @@ export async function importQuestionsCsv(formData: FormData) {
   await requireTeacher();
   const quizId = String(formData.get("quizId") || "");
   const file = formData.get("csvFile") as File | null;
-  if (!quizId || !file) return;
+  if (!quizId || !file || file.size === 0) {
+    return { ok: false, error: "Vui lòng chọn một file CSV hợp lệ." };
+  }
 
   const text = await file.text();
   const parsed = Papa.parse<Record<string, string>>(text, {
@@ -1101,10 +1207,16 @@ export async function importQuestionsCsv(formData: FormData) {
     })
     .filter((item): item is NonNullable<typeof item> => item !== null);
 
-  if (rows.length > 0) {
-    await prisma.question.createMany({ data: rows });
+  if (rows.length === 0) {
+    return {
+      ok: false,
+      error: "Không tìm thấy câu hỏi hợp lệ trong file CSV (kiểm tra tên cột theo file mẫu).",
+    };
   }
+
+  await prisma.question.createMany({ data: rows });
   revalidatePath(`/quan-tri/de-thi/${quizId}`);
+  return { ok: true, message: `Đã nhập thành công ${rows.length} câu hỏi từ file CSV!` };
 }
 
 // ============ TƯ VẤN & THÔNG BÁO ============
@@ -1120,7 +1232,9 @@ export async function updateConsultationStatus(formData: FormData) {
       id: formData.get("id"),
       status: formData.get("status"),
     });
-  if (!parsed.success) return;
+  if (!parsed.success) {
+    return { ok: false, error: "Trạng thái tư vấn không hợp lệ." };
+  }
 
   await prisma.consultationRequest.update({
     where: { id: parsed.data.id },
@@ -1128,6 +1242,7 @@ export async function updateConsultationStatus(formData: FormData) {
   });
   revalidatePath("/quan-tri/tu-van");
   revalidatePath("/quan-tri");
+  return { ok: true, message: "Đã cập nhật trạng thái yêu cầu tư vấn!" };
 }
 
 export async function createAnnouncement(formData: FormData) {
@@ -1139,21 +1254,25 @@ export async function createAnnouncement(formData: FormData) {
     isPublic: formData.get("isPublic") === "on",
     isPinned: formData.get("isPinned") === "on",
   });
-  if (!parsed.success) return;
+  if (!parsed.success) {
+    return { ok: false, error: "Vui lòng nhập tiêu đề (≥2 ký tự) và nội dung thông báo." };
+  }
 
   await prisma.announcement.create({ data: parsed.data });
   revalidatePath("/quan-tri/tu-van");
   revalidatePath("/");
   revalidatePath("/lop-hoc");
+  return { ok: true, message: `Đã đăng thông báo "${parsed.data.title}"!` };
 }
 
 export async function deleteAnnouncement(formData: FormData) {
   await requireTeacher();
   const id = idSchema.safeParse(formData.get("id"));
-  if (!id.success) return;
+  if (!id.success) return { ok: false, error: "Không xác định được thông báo." };
   await prisma.announcement.delete({ where: { id: id.data } });
   revalidatePath("/quan-tri/tu-van");
   revalidatePath("/");
+  return { ok: true, message: "Đã xóa thông báo." };
 }
 
 // ============ CÀI ĐẶT TRANG CHỦ, SỬA BÀI GIẢNG & SỬA ĐỀ ============
@@ -1183,9 +1302,21 @@ export async function saveSiteSettings(formData: FormData) {
       showDemoCredentials: formData.get("showDemoCredentials") === "on",
       dmcaBadgeUrl: formData.get("dmcaBadgeUrl") ?? "",
     });
-  if (!parsed.success) return;
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: "Vui lòng kiểm tra lại Tên thương hiệu và Tên giáo viên (tối thiểu 2 ký tự).",
+    };
+  }
 
   const safeDmcaUrl = normalizeDmcaBadgeUrl(parsed.data.dmcaBadgeUrl);
+  if (parsed.data.dmcaBadgeUrl && !safeDmcaUrl) {
+    return {
+      ok: false,
+      error:
+        "Link DMCA chưa hợp lệ. Hãy dán đúng đường dẫn dạng https://www.dmca.com/Protection/Status.aspx?ID=...",
+    };
+  }
 
   const entries: Array<[string, string]> = [
     ["SITE_BRAND_NAME", parsed.data.brandName],
@@ -1218,6 +1349,12 @@ export async function saveSiteSettings(formData: FormData) {
   revalidatePath("/lop-hoc");
   revalidatePath("/quan-tri", "layout");
   revalidatePath("/quan-tri/cai-dat");
+  return {
+    ok: true,
+    message: safeDmcaUrl
+      ? "Đã lưu thông tin trang chủ & kích hoạt huy hiệu DMCA Protected!"
+      : "Đã lưu thông tin trang chủ thành công!",
+  };
 }
 
 export async function updateLesson(formData: FormData) {
@@ -1239,7 +1376,9 @@ export async function updateLesson(formData: FormData) {
       summaryMarkdown: formData.get("summaryMarkdown") ?? "",
       isPublic: formData.get("isPublic") === "on",
     });
-  if (!parsed.success) return;
+  if (!parsed.success) {
+    return { ok: false, error: "Tên bài giảng phải có ít nhất 2 ký tự." };
+  }
 
   await prisma.lesson.update({
     where: { id: parsed.data.id },
@@ -1255,6 +1394,7 @@ export async function updateLesson(formData: FormData) {
   revalidatePath("/lop-hoc");
   revalidatePath(`/lop-hoc/bai-giang/${parsed.data.id}`);
   revalidatePath("/");
+  return { ok: true, message: "Đã lưu thay đổi bài giảng!" };
 }
 
 export async function updateQuizSettings(formData: FormData) {
@@ -1284,7 +1424,12 @@ export async function updateQuizSettings(formData: FormData) {
       classGroupId: formData.get("classGroupId") ?? "",
       courseId: formData.get("courseId") ?? "",
     });
-  if (!parsed.success) return;
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: "Thông tin đề chưa hợp lệ (tên đề ≥2 ký tự, thời gian 1–300 phút, số lần làm 1–50).",
+    };
+  }
 
   await prisma.quiz.update({
     where: { id: parsed.data.quizId },
@@ -1324,6 +1469,7 @@ export async function updateQuizSettings(formData: FormData) {
   revalidatePath(`/lop-hoc/bai-tap/${parsed.data.quizId}`);
   revalidatePath("/quan-tri/de-thi");
   revalidatePath("/lop-hoc");
+  return { ok: true, message: "Đã lưu cài đặt đề thi & cấu hình trộn đề!" };
 }
 
 // ============ ĐẤU TRƯỜNG GAME (QUIZ.COM MODE) ============
@@ -1410,13 +1556,13 @@ export async function toggleGameRoomStatus(formData: FormData) {
       id: formData.get("id"),
       status: formData.get("status"),
     });
-  if (!parsed.success) return;
+  if (!parsed.success) return { ok: false, error: "Trạng thái phòng chơi không hợp lệ." };
 
   const existing = await prisma.gameRoom.findUnique({
     where: { id: parsed.data.id },
     select: { id: true, pinCode: true },
   });
-  if (!existing) return;
+  if (!existing) return { ok: false, error: "Không tìm thấy phòng chơi." };
 
   await prisma.gameRoom.update({
     where: { id: existing.id },
@@ -1426,6 +1572,13 @@ export async function toggleGameRoomStatus(formData: FormData) {
   revalidatePath("/quan-tri/game");
   revalidatePath(`/quan-tri/game/${existing.pinCode}`);
   revalidatePath(`/choi/${existing.pinCode}`);
+  return {
+    ok: true,
+    message:
+      parsed.data.status === "OPEN"
+        ? `Đã mở lại phòng PIN ${existing.pinCode}!`
+        : `Đã đóng phòng PIN ${existing.pinCode}.`,
+  };
 }
 
 export async function deleteGameRoom(formData: FormData) {
@@ -1433,13 +1586,13 @@ export async function deleteGameRoom(formData: FormData) {
 
   const id = idSchema.safeParse(formData.get("id"));
   const redirectToList = formData.get("redirectToList") === "1";
-  if (!id.success) return;
+  if (!id.success) return { ok: false, error: "Không xác định được phòng chơi." };
 
   const existing = await prisma.gameRoom.findUnique({
     where: { id: id.data },
     select: { pinCode: true },
   });
-  if (!existing) return;
+  if (!existing) return { ok: false, error: "Phòng chơi không tồn tại hoặc đã bị xóa." };
 
   await prisma.gameRoom.delete({ where: { id: id.data } });
 
@@ -1450,4 +1603,5 @@ export async function deleteGameRoom(formData: FormData) {
   if (redirectToList) {
     redirect("/quan-tri/game");
   }
+  return { ok: true, message: `Đã xóa phòng PIN ${existing.pinCode}.` };
 }
