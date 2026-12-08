@@ -14,7 +14,11 @@ import { EditableQuestionCard } from "@/components/EditableQuestionCard";
 import { ClassTargetSelector } from "@/components/ClassTargetSelector";
 import { QuizRubricManager } from "@/components/QuizRubricManager";
 import { getQuizRubric } from "@/lib/ai-grading";
-import { ANSWER_REVEAL_LABELS, getQuizRevealMode } from "@/lib/quiz-access";
+import {
+  ANSWER_REVEAL_LABELS,
+  getQuizRevealMode,
+  getQuizShuffleSettings,
+} from "@/lib/quiz-access";
 import { groupQuestionsBySection } from "@/lib/utils";
 import { ArrowLeft, BookOpenText, Save, Settings2, Upload } from "lucide-react";
 
@@ -35,7 +39,8 @@ export default async function AdminQuizDetailPage({
 }) {
   const { id } = await params;
 
-  const [quiz, courses, classGroups, revealMode, initialRubric] = await Promise.all([
+  const [quiz, courses, classGroups, revealMode, shuffleSettings, initialRubric] =
+    await Promise.all([
     prisma.quiz.findUnique({
       where: { id },
       include: {
@@ -51,6 +56,7 @@ export default async function AdminQuizDetailPage({
       orderBy: [{ gradeLevel: "desc" }, { classCode: "asc" }],
     }),
     getQuizRevealMode(id),
+    getQuizShuffleSettings(id),
     getQuizRubric(id),
   ]);
 
@@ -190,6 +196,39 @@ export default async function AdminQuizDetailPage({
                   </option>
                 ))}
               </select>
+            </div>
+            <div className="space-y-2 rounded-xl border border-[#EFE8DD] bg-[#FAF7F2] p-3 text-xs text-[#4A433C] sm:col-span-2">
+              <p className="font-semibold text-[#1F2421]">
+                Chống nhìn bài (Trộn đề theo từng lượt thi)
+              </p>
+              <label className="flex cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  name="shuffleQuestions"
+                  defaultChecked={shuffleSettings.shuffleQuestions}
+                  className="h-4 w-4 rounded border-[#C8B9A3] accent-[#8F2D22]"
+                />
+                <span>
+                  Trộn thứ tự câu hỏi Trắc nghiệm{" "}
+                  <em className="text-[#6B635B]">
+                    (tự giữ nguyên ngữ liệu đọc hiểu & thứ tự câu Tự luận)
+                  </em>
+                </span>
+              </label>
+              <label className="flex cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  name="shuffleOptions"
+                  defaultChecked={shuffleSettings.shuffleOptions}
+                  className="h-4 w-4 rounded border-[#C8B9A3] accent-[#8F2D22]"
+                />
+                <span>
+                  Trộn thứ tự đáp án A–D{" "}
+                  <em className="text-[#6B635B]">
+                    (tự bỏ qua câu có lựa chọn kiểu &ldquo;Cả A và B&rdquo;)
+                  </em>
+                </span>
+              </label>
             </div>
             <div className="sm:col-span-2">
               <button

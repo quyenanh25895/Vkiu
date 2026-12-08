@@ -1,0 +1,35 @@
+name: Daily Database Backup
+
+on:
+  schedule:
+    # 19:00 UTC hàng ngày = 02:00 sáng giờ Việt Nam (UTC+7)
+    - cron: "0 19 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies (includes Prisma generate)
+        run: npm ci
+
+      - name: Export & upload encrypted-in-transit private backup to Google Drive
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+          DRIVE_UPLOAD_WEBHOOK_URL: ${{ secrets.DRIVE_UPLOAD_WEBHOOK_URL }}
+          DRIVE_UPLOAD_SECRET: ${{ secrets.DRIVE_UPLOAD_SECRET }}
+        run: npx tsx scripts/daily-backup.ts

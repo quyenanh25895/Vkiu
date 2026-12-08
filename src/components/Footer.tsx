@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getSiteSettings } from "@/lib/site-settings";
-import { BookOpen, Mail, MapPin, Phone } from "lucide-react";
+import { BookOpen, Mail, MapPin, Phone, ShieldCheck } from "lucide-react";
 
 export async function Footer() {
   const settings = await getSiteSettings();
@@ -103,6 +103,21 @@ export async function Footer() {
             >
               Điều khoản sử dụng
             </Link>
+            {settings.dmcaBadgeUrl && (
+              <>
+                <span aria-hidden="true" className="text-white/25">•</span>
+                <a
+                  href={settings.dmcaBadgeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="DMCA.com Protection Status"
+                  className="inline-flex items-center gap-1 rounded-full border border-[#B8925A]/50 bg-[#B8925A]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#E8C991] transition-colors hover:bg-[#B8925A]/25 hover:text-[#FFFDF9]"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  DMCA Protected
+                </a>
+              </>
+            )}
           </div>
         </div>
       </div>

@@ -108,6 +108,22 @@ export default async function AdminSettingsPage() {
             />
           </div>
 
+          <div>
+            <label className="block text-xs font-semibold text-[#4A433C]">
+              Link chứng nhận bản quyền DMCA (Tùy chọn — hiện huy hiệu DMCA Protected dưới Footer)
+            </label>
+            <input
+              name="dmcaBadgeUrl"
+              type="url"
+              defaultValue={settings.dmcaBadgeUrl}
+              placeholder="https://www.dmca.com/Protection/Status.aspx?ID=..."
+              className="mt-1 w-full rounded-xl border border-[#D8CEC0] px-3.5 py-2 text-sm"
+            />
+            <p className="mt-1 text-[11px] text-[#6B635B]">
+              Chỉ chấp nhận liên kết chính thức từ <code>https://www.dmca.com/...</code>. Có thể đăng ký miễn phí tại dmca.com cho địa chỉ hiện tại hoặc cập nhật sau khi có tên miền riêng.
+            </p>
+          </div>
+
           <label className="flex items-center gap-2 rounded-xl border border-[#EFE8DD] bg-[#FAF7F2] px-3.5 py-2.5 text-xs text-[#4A433C]">
             <input
               type="checkbox"

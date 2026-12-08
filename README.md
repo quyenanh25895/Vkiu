@@ -140,7 +140,9 @@ Hệ thống gọi Gemini trong `src/lib/gemini.ts` đã được tối ưu cho 
   2. **Tài liệu nội bộ lớp học**: Chỉ gắn link vào bài giảng trong khu vực yêu cầu đăng nhập `/lop-hoc`.
 - **Tự động lưu bài tự luận lên Google Drive**: Xem hướng dẫn chi tiết ở đầu file `google-apps-script/drive-upload.gs` (cài đặt trong ~3 phút).
 - **Video bài giảng**: Tải lên YouTube ở chế độ **Không công khai (Unlisted)** rồi dán link vào phần quản trị bài giảng.
-- **Sao lưu dữ liệu**: Định kỳ vào `/quan-tri/thong-ke` bấm **Xuất sao lưu dữ liệu (JSON)** để lưu bản dự phòng về máy hoặc Google Drive.
+- **Sao lưu dữ liệu**:
+  - **Thủ công**: Vào `/quan-tri/thong-ke` bấm **Xuất sao lưu dữ liệu (JSON)** để tải ngay về máy.
+  - **Tự động hàng ngày (02:00 sáng VN)**: Đã có sẵn workflow `.github/workflows/daily-backup.yml` và script `scripts/daily-backup.ts` tự nén `.json.gz` đẩy vào thư mục tách biệt `QuizzNV-Backups-Private` ở gốc Google Drive ở chế độ **riêng tư tuyệt đối** (xác minh 0 viewer/editor, tự giữ 30 bản gần nhất). Để kích hoạt: cập nhật code mới nhất trong `google-apps-script/drive-upload.gs` rồi thêm 4 Secrets (`DATABASE_URL`, `DIRECT_URL`, `DRIVE_UPLOAD_WEBHOOK_URL`, `DRIVE_UPLOAD_SECRET`) vào **GitHub Repo → Settings → Secrets and variables → Actions**.
 
 ---
 

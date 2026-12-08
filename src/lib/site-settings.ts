@@ -10,6 +10,7 @@ export interface SiteSettings {
   teacherLocation: string;
   teacherQuote: string;
   showDemoCredentials: boolean;
+  dmcaBadgeUrl: string;
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -22,7 +23,35 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   teacherQuote:
     "Văn chương không phải những trang chữ thuộc lòng, mà là cách ta gọi tên cảm xúc và suy nghĩ của chính mình một cách mạch lạc nhất.",
   showDemoCredentials: false,
+  dmcaBadgeUrl: "",
 };
+
+export function normalizeDmcaBadgeUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase();
+    const pathLower = parsed.pathname.toLowerCase();
+    const isValidDmcaHost = host === "dmca.com" || host === "www.dmca.com";
+    const isValidBadgePath =
+      pathLower.startsWith("/protection/status") || pathLower.startsWith("/r/");
+    if (
+      parsed.protocol === "https:" &&
+      !parsed.username &&
+      !parsed.password &&
+      !parsed.port &&
+      isValidDmcaHost &&
+      isValidBadgePath
+    ) {
+      const normalized = parsed.toString();
+      return normalized.length <= 500 ? normalized : "";
+    }
+  } catch {
+    // URL không hợp lệ
+  }
+  return "";
+}
 
 const SETTING_KEYS = [
   "SITE_BRAND_NAME",
@@ -33,6 +62,7 @@ const SETTING_KEYS = [
   "TEACHER_LOCATION",
   "TEACHER_QUOTE",
   "SHOW_DEMO_CREDENTIALS",
+  "DMCA_BADGE_URL",
 ] as const;
 
 export const getSiteSettings = cache(async (): Promise<SiteSettings> => {
@@ -52,6 +82,7 @@ export const getSiteSettings = cache(async (): Promise<SiteSettings> => {
         map.get("TEACHER_LOCATION") || DEFAULT_SITE_SETTINGS.teacherLocation,
       teacherQuote: map.get("TEACHER_QUOTE") || DEFAULT_SITE_SETTINGS.teacherQuote,
       showDemoCredentials: map.get("SHOW_DEMO_CREDENTIALS") === "true",
+      dmcaBadgeUrl: normalizeDmcaBadgeUrl(map.get("DMCA_BADGE_URL") ?? ""),
     };
   } catch {
     return DEFAULT_SITE_SETTINGS;

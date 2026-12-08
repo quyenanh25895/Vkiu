@@ -1,7 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
+import {
+  getShuffledMcqOptions,
+  shuffleQuestionsWithinSections,
+} from "@/lib/quiz-shuffle";
 import { formatScore, groupQuestionsBySection } from "@/lib/utils";
 import {
   AlertCircle,
@@ -142,6 +146,8 @@ interface QuizRunnerProps {
   canAttempt: boolean;
   blockReason?: string | null;
   activeAttempt?: ActiveAttemptInit | null;
+  shuffleQuestions?: boolean;
+  shuffleOptions?: boolean;
 }
 
 function countWords(text?: string): number {
@@ -199,6 +205,8 @@ export function QuizRunner({
   canAttempt,
   blockReason,
   activeAttempt,
+  shuffleQuestions = false,
+  shuffleOptions = false,
 }: QuizRunnerProps) {
   const storageKey = `quiz_draft_${quizId}_${userId}`;
   const totalSeconds = durationMinutes * 60;
@@ -228,6 +236,12 @@ export function QuizRunner({
   const autoSubmittedRef = useRef(false);
   const restoredAttemptIdRef = useRef<string | null>(null);
   const filePickerOpenedAtRef = useRef<number>(0);
+
+  const shuffleSeed = attemptId ?? `${quizId}:${userId}`;
+  const displayQuestions = useMemo(
+    () => shuffleQuestionsWithinSections(questions, shuffleSeed, shuffleQuestions),
+    [questions, shuffleSeed, shuffleQuestions]
+  );
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const answersRef = useRef(answers);
   answersRef.current = answers;
@@ -1156,7 +1170,7 @@ export function QuizRunner({
 
       {/* Danh sách câu hỏi — gói chung theo từng phần/đề cùng ngữ liệu riêng */}
       <div className="space-y-6">
-        {groupQuestionsBySection(questions).map((group, gIdx) => (
+        {groupQuestionsBySection(displayQuestions).map((group, gIdx) => (
           <div
             key={gIdx}
             className={`space-y-4 ${
@@ -1228,20 +1242,13 @@ export function QuizRunner({
 
                   {q.questionType === "MCQ" ? (
                     <div className="mt-4 space-y-2.5">
-                      {(
-                        [
-                          { key: "A", text: q.optionA },
-                          { key: "B", text: q.optionB },
-                          { key: "C", text: q.optionC },
-                          { key: "D", text: q.optionD },
-                        ] as const
-                      ).map((opt) => {
-                        const isSelected = val === opt.key;
+                      {getShuffledMcqOptions(q, shuffleSeed, shuffleOptions).map((opt) => {
+                        const isSelected = val === opt.canonicalKey;
                         return (
                           <button
-                            key={opt.key}
+                            key={opt.canonicalKey}
                             type="button"
-                            onClick={() => updateAnswer(q.id, opt.key)}
+                            onClick={() => updateAnswer(q.id, opt.canonicalKey)}
                             className={`flex min-h-[52px] w-full cursor-pointer items-start gap-3 rounded-xl border-2 px-4 py-3.5 text-left text-sm transition-all sm:text-base ${
                               isSelected
                                 ? "border-[#8F2D22] bg-[#8F2D22]/8 font-semibold text-[#1C1917]"
@@ -1255,7 +1262,7 @@ export function QuizRunner({
                                   : "border border-[#D3C5AE] bg-[#FFFDF9] text-[#57534E]"
                               }`}
                             >
-                              {opt.key}
+                              {opt.displayLabel}
                             </span>
                             <span className="min-w-0 break-words pt-0.5 leading-snug">{opt.text}</span>
                           </button>

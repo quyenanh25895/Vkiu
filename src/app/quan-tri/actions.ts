@@ -9,7 +9,12 @@ import { prisma } from "@/lib/prisma";
 import { requireTeacher } from "@/lib/auth-guard";
 import { extractDriveFileId } from "@/lib/gdrive";
 import { parseBulkQuestionsText } from "@/lib/question-parser";
-import { computeQuizScore, getQuizRevealSettingKey } from "@/lib/quiz-access";
+import {
+  computeQuizScore,
+  getQuizRevealSettingKey,
+  getQuizShuffleSettingKey,
+} from "@/lib/quiz-access";
+import { normalizeDmcaBadgeUrl } from "@/lib/site-settings";
 import { getAttemptAiDraftKey, getQuizRubricKey } from "@/lib/ai-grading";
 import {
   filterPlayableMcqQuestions,
@@ -572,6 +577,7 @@ export async function deleteQuiz(formData: FormData) {
   });
   const keysToClean = [
     getQuizRevealSettingKey(id.data),
+    getQuizShuffleSettingKey(id.data),
     getQuizRubricKey(id.data),
     ...attemptIds.map((a) => getAttemptAiDraftKey(a.id)),
   ];
@@ -1164,6 +1170,7 @@ export async function saveSiteSettings(formData: FormData) {
       teacherLocation: z.string().trim().max(200).default(""),
       teacherQuote: z.string().trim().max(600).default(""),
       showDemoCredentials: z.boolean(),
+      dmcaBadgeUrl: z.string().trim().max(500).default(""),
     })
     .safeParse({
       brandName: formData.get("brandName"),
@@ -1174,8 +1181,11 @@ export async function saveSiteSettings(formData: FormData) {
       teacherLocation: formData.get("teacherLocation") ?? "",
       teacherQuote: formData.get("teacherQuote") ?? "",
       showDemoCredentials: formData.get("showDemoCredentials") === "on",
+      dmcaBadgeUrl: formData.get("dmcaBadgeUrl") ?? "",
     });
   if (!parsed.success) return;
+
+  const safeDmcaUrl = normalizeDmcaBadgeUrl(parsed.data.dmcaBadgeUrl);
 
   const entries: Array<[string, string]> = [
     ["SITE_BRAND_NAME", parsed.data.brandName],
@@ -1186,6 +1196,7 @@ export async function saveSiteSettings(formData: FormData) {
     ["TEACHER_LOCATION", parsed.data.teacherLocation],
     ["TEACHER_QUOTE", parsed.data.teacherQuote],
     ["SHOW_DEMO_CREDENTIALS", parsed.data.showDemoCredentials ? "true" : "false"],
+    ["DMCA_BADGE_URL", safeDmcaUrl],
   ];
 
   await prisma.$transaction([
@@ -1299,7 +1310,18 @@ export async function updateQuizSettings(formData: FormData) {
     });
   }
 
+  const shuffleValue = JSON.stringify({
+    shuffleQuestions: formData.get("shuffleQuestions") === "on",
+    shuffleOptions: formData.get("shuffleOptions") === "on",
+  });
+  await prisma.appSetting.upsert({
+    where: { key: getQuizShuffleSettingKey(parsed.data.quizId) },
+    update: { value: shuffleValue },
+    create: { key: getQuizShuffleSettingKey(parsed.data.quizId), value: shuffleValue },
+  });
+
   revalidatePath(`/quan-tri/de-thi/${parsed.data.quizId}`);
+  revalidatePath(`/lop-hoc/bai-tap/${parsed.data.quizId}`);
   revalidatePath("/quan-tri/de-thi");
   revalidatePath("/lop-hoc");
 }

@@ -72,6 +72,36 @@ export function getQuizRevealSettingKey(quizId: string): string {
   return `QUIZ_REVEAL_${quizId}`;
 }
 
+export interface QuizShuffleSettings {
+  shuffleQuestions: boolean;
+  shuffleOptions: boolean;
+}
+
+export function getQuizShuffleSettingKey(quizId: string): string {
+  return `QUIZ_SHUFFLE_${quizId}`;
+}
+
+export async function getQuizShuffleSettings(
+  quizId: string
+): Promise<QuizShuffleSettings> {
+  const row = await prisma.appSetting.findUnique({
+    where: { key: getQuizShuffleSettingKey(quizId) },
+    select: { value: true },
+  });
+  if (!row?.value) {
+    return { shuffleQuestions: false, shuffleOptions: false };
+  }
+  try {
+    const parsed = JSON.parse(row.value) as Partial<QuizShuffleSettings>;
+    return {
+      shuffleQuestions: parsed.shuffleQuestions === true,
+      shuffleOptions: parsed.shuffleOptions === true,
+    };
+  } catch {
+    return { shuffleQuestions: false, shuffleOptions: false };
+  }
+}
+
 export async function getQuizRevealMode(quizId: string): Promise<AnswerRevealMode> {
   const row = await prisma.appSetting.findUnique({
     where: { key: getQuizRevealSettingKey(quizId) },

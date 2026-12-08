@@ -73,6 +73,11 @@ export function BatchAiGradeButton({
       } catch {
         failedNames.push(item.studentName);
       }
+
+      // Nghỉ nhẹ 2.5s giữa các bài để tránh chạm giới hạn lượt/phút (RPM) của Gemini gói Free
+      if (i < pendingAttempts.length - 1) {
+        await new Promise((resolve) => setTimeout(resolve, 2_500));
+      }
     }
 
     setRunning(false);

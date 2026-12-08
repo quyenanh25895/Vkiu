@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-guard";
-import { canUserAccessQuiz } from "@/lib/quiz-access";
+import { canUserAccessQuiz, getQuizShuffleSettings } from "@/lib/quiz-access";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { QuizRunner, type AnswerValue } from "@/components/QuizRunner";
@@ -20,7 +20,7 @@ export default async function QuizTakePage({
   const { id } = await params;
 
   // Tuyệt đối KHÔNG select correctOption và explanationMarkdown khi gửi xuống Client
-  const [quiz, mySubmittedAttempts, inProgressAttempt] = await Promise.all([
+  const [quiz, mySubmittedAttempts, inProgressAttempt, shuffleSettings] = await Promise.all([
     prisma.quiz.findUnique({
       where: { id },
       include: {
@@ -52,6 +52,7 @@ export default async function QuizTakePage({
       where: { userId: user.id, quizId: id, status: "IN_PROGRESS" },
       orderBy: { startedAt: "desc" },
     }),
+    getQuizShuffleSettings(id),
   ]);
 
   if (!quiz) notFound();
@@ -139,6 +140,8 @@ export default async function QuizTakePage({
           canAttempt={canAttempt}
           blockReason={blockReason}
           activeAttempt={activeAttemptInit}
+          shuffleQuestions={shuffleSettings.shuffleQuestions}
+          shuffleOptions={shuffleSettings.shuffleOptions}
         />
 
         {mySubmittedAttempts.length > 0 && (
