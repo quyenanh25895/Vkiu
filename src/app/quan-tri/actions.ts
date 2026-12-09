@@ -1007,6 +1007,8 @@ export async function importQuestionsBulk(
       data: questions.map((q, idx) => ({
         quizId,
         order: existingCount + idx + 1,
+        sectionTitle: q.sectionTitle,
+        sectionPassage: q.sectionPassage,
         questionType: q.questionType,
         maxScore: q.maxScore,
         contentMarkdown: q.contentMarkdown,
@@ -1037,6 +1039,8 @@ const aiImportExamItemSchema = z.object({
   questions: z
     .array(
       z.object({
+        sectionTitle: z.string().trim().max(240).optional().default(""),
+        sectionPassage: z.string().optional().default(""),
         questionType: z.enum(["MCQ", "ESSAY"]),
         maxScore: z.coerce.number().min(0.25).max(10).default(1),
         contentMarkdown: z.string().trim().min(1),
@@ -1077,6 +1081,8 @@ export async function createQuizzesFromAiImport(
           questions: {
             create: exam.questions.map((q, idx) => ({
               order: idx + 1,
+              sectionTitle: q.sectionTitle ?? "",
+              sectionPassage: q.sectionPassage ?? "",
               questionType: q.questionType,
               maxScore: q.maxScore,
               contentMarkdown: q.contentMarkdown,
@@ -1142,15 +1148,37 @@ export async function appendAiQuestionsToQuiz(
     explanationMarkdown: string;
   }> = [];
 
+  const multiSectionUpload = parsed.data.sections.length > 1;
   let cursor = existingCount;
   for (const sec of parsed.data.sections) {
+    const hasPerQuestionPassage = sec.questions.some(
+      (item) => (item.sectionPassage ?? "").trim().length > 0
+    );
+    const firstQuestionSectionTitle = (sec.questions[0]?.sectionTitle ?? "").trim();
+
     for (const q of sec.questions) {
       cursor += 1;
+      const qSecTitle = (q.sectionTitle ?? "").trim();
+      const qSecPassage = (q.sectionPassage ?? "").trim();
+      const effectiveSectionTitle = qSecTitle
+        ? multiSectionUpload && sec.title && !qSecTitle.startsWith(sec.title)
+          ? `${sec.title} — ${qSecTitle}`
+          : qSecTitle
+        : sec.title;
+      // Nếu AI đặt ngữ liệu chung ở sec.passageMarkdown mà chưa gán vào từng câu -> gắn vào nhóm phần đầu tiên (VD: Phần I. Đọc hiểu), không lặp sang Phần II. Viết
+      const effectiveSectionPassage =
+        qSecPassage ||
+        (!hasPerQuestionPassage &&
+        sec.passageMarkdown.trim() &&
+        qSecTitle === firstQuestionSectionTitle
+          ? sec.passageMarkdown
+          : "");
+
       rows.push({
         quizId: parsed.data.quizId,
         order: cursor,
-        sectionTitle: sec.title,
-        sectionPassage: sec.passageMarkdown,
+        sectionTitle: effectiveSectionTitle,
+        sectionPassage: effectiveSectionPassage,
         questionType: q.questionType,
         maxScore: q.maxScore,
         contentMarkdown: q.contentMarkdown,

@@ -11,7 +11,10 @@ import {
   getGeminiErrorHttpStatus,
   normalizeGeminiOptionLetter,
 } from "@/lib/gemini";
-import { parseMultiExamsLocal } from "@/lib/question-parser";
+import {
+  parseMultiExamsLocal,
+  splitGluedSectionQuestions,
+} from "@/lib/question-parser";
 
 export const maxDuration = 60;
 
@@ -26,6 +29,11 @@ const coerceCorrectOption = z.preprocess(
 
 const aiQuestionSchema = z
   .object({
+    sectionTitle: z.preprocess(
+      (v) => coerceGeminiText(v, true).slice(0, 240),
+      z.string().max(240)
+    ),
+    sectionPassage: coerceString,
     questionType: z.preprocess((v) => {
       if (typeof v === "string") {
         const up = v.trim().toUpperCase();
@@ -86,7 +94,7 @@ const aiResponseSchema = z.object({
 });
 
 const SYSTEM_PROMPT = `Bạn là chuyên gia số hóa đề thi Ngữ văn và Trắc nghiệm tại Việt Nam.
-Nhiệm vụ: Đọc kỹ tài liệu đính kèm (có thể là 1 đề hoặc nhiều đề như Đề 7, Đề 8...; có thể gồm Đọc hiểu Tự luận, Trắc nghiệm A-D, hoặc Kết hợp cả hai) và trả về JSON chuẩn theo cấu trúc:
+Nhiệm vụ: Đọc kỹ tài liệu đính kèm (có thể là 1 đề hoặc nhiều đề như Đề 7, Đề 8...; có thể gồm PHẦN I. ĐỌC HIỂU + PHẦN II. VIẾT / LÀM VĂN, hoặc Trắc nghiệm A-D, hoặc Kết hợp) và trả về JSON chuẩn theo cấu trúc:
 
 {
   "exams": [
@@ -95,12 +103,14 @@ Nhiệm vụ: Đọc kỹ tài liệu đính kèm (có thể là 1 đề hoặc 
       "description": "Mô tả ngắn 1 câu về yêu cầu của đề",
       "examType": "ESSAY" | "MCQ" | "MIXED",
       "durationMinutes": 45,
-      "passageMarkdown": "Toàn bộ ngữ liệu đọc hiểu (bài thơ/trích đoạn văn bản) giữ nguyên xuống dòng bằng Markdown.",
+      "passageMarkdown": "Ngữ liệu đọc hiểu chung (để trống nếu đã đặt ngữ liệu vào từng sectionPassage bên dưới)",
       "questions": [
         {
+          "sectionTitle": "VD: PHẦN I. ĐỌC HIỂU (6.0 điểm) hoặc PHẦN II. VIẾT (4.0 điểm); để trống nếu đề chỉ có 1 phần",
+          "sectionPassage": "Ngữ liệu riêng của phần đó (giữ nguyên xuống dòng từng câu thơ bằng \\n); để trống nếu phần đó không có ngữ liệu chung",
           "questionType": "ESSAY" | "MCQ",
           "maxScore": 1,
-          "contentMarkdown": "Nội dung câu hỏi (giữ nguyên ý nhỏ a), b) nếu có)",
+          "contentMarkdown": "Nội dung câu hỏi (giữ nguyên xuống dòng từng câu thơ bằng \\n và ý nhỏ a), b) nếu có)",
           "optionA": "",
           "optionB": "",
           "optionC": "",
@@ -112,7 +122,13 @@ Nhiệm vụ: Đọc kỹ tài liệu đính kèm (có thể là 1 đề hoặc 
     }
   ]
 }
-Chỉ trả về JSON hợp lệ.`;
+
+QUY TẮC BẮT BUỘC:
+1. TUYỆT ĐỐI KHÔNG gộp "PHẦN II. VIẾT" / "II. LÀM VĂN" vào câu hỏi cuối của "PHẦN I. ĐỌC HIỂU". Nếu Phần II là 1 yêu cầu viết bài không ghi số "Câu 1:", PHẢI tách thành 1 câu ESSAY riêng với sectionTitle = "PHẦN II. VIẾT (...)" và maxScore đúng điểm của phần đó (VD: 4).
+2. Giữ nguyên dấu xuống dòng (\\n) cho từng câu thơ trong cả ngữ liệu và đề bài.
+3. Không lặp cùng một ngữ liệu ở cả passageMarkdown lẫn sectionPassage.
+4. Nếu cuối tài liệu có "HƯỚNG DẪN CHẤM / ĐÁP ÁN", chỉ dùng để điền vào explanationMarkdown / correctOption, KHÔNG tạo thành câu hỏi trùng lặp.
+5. Chỉ trả về JSON hợp lệ.`;
 
 async function callGeminiStructured(
   parts: Array<Record<string, unknown>>,
@@ -145,7 +161,23 @@ async function callGeminiStructured(
     throw new Error("Cấu trúc đề do AI trả về chưa hợp lệ. Vui lòng thử lại.");
   }
 
-  return validated.data.exams;
+  return validated.data.exams.map((exam) => {
+    const fixedQuestions = splitGluedSectionQuestions(exam.questions);
+    const hasSectionPassage = fixedQuestions.some(
+      (q) => q.sectionPassage.trim().length > 0
+    );
+    const trimmedTop = exam.passageMarkdown.trim();
+    const duplicatedTop =
+      hasSectionPassage &&
+      trimmedTop.length > 0 &&
+      fixedQuestions.some((q) => q.sectionPassage.trim() === trimmedTop);
+
+    return {
+      ...exam,
+      passageMarkdown: duplicatedTop ? "" : exam.passageMarkdown,
+      questions: fixedQuestions,
+    };
+  });
 }
 
 export async function POST(req: Request) {

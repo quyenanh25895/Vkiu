@@ -194,25 +194,35 @@ export function BulkQuestionImporter({ quizId }: { quizId: string }) {
                   {parsed.passageMarkdown.slice(0, 100)}...
                 </div>
               )}
-              {parsed.questions.map((q, idx) => (
-                <div
-                  key={idx}
-                  className="rounded-lg border border-[#E8E1D5] bg-white px-3 py-2 text-xs text-[#3A332C]"
-                >
-                  <span className="font-bold text-[#9B3B2E]">Câu {idx + 1}:</span>{" "}
-                  {q.contentMarkdown.slice(0, 100)}
-                  {q.contentMarkdown.length > 100 ? "..." : ""}{" "}
-                  {q.questionType === "MCQ" ? (
-                    <span className="ml-1 rounded bg-[#EDF5F2] px-1.5 py-0.5 font-bold text-[#2F5D50]">
-                      Trắc nghiệm • ĐA: {q.correctOption}
-                    </span>
-                  ) : (
-                    <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 font-bold text-amber-900">
-                      Tự luận ({q.maxScore}đ)
-                    </span>
-                  )}
-                </div>
-              ))}
+              {parsed.questions.map((q, idx) => {
+                const prevSec =
+                  idx > 0 ? parsed.questions[idx - 1].sectionTitle.trim() : "";
+                const curSec = q.sectionTitle.trim();
+                const showSec = Boolean(curSec) && curSec !== prevSec;
+                return (
+                  <div key={idx} className="space-y-1">
+                    {showSec && (
+                      <div className="rounded-lg bg-[#FAF3E9] px-3 py-1 text-[11px] font-bold text-[#9B3B2E]">
+                        {curSec}
+                      </div>
+                    )}
+                    <div className="rounded-lg border border-[#E8E1D5] bg-white px-3 py-2 text-xs text-[#3A332C]">
+                      <span className="font-bold text-[#9B3B2E]">Câu {idx + 1}:</span>{" "}
+                      {q.contentMarkdown.slice(0, 100)}
+                      {q.contentMarkdown.length > 100 ? "..." : ""}{" "}
+                      {q.questionType === "MCQ" ? (
+                        <span className="ml-1 rounded bg-[#EDF5F2] px-1.5 py-0.5 font-bold text-[#2F5D50]">
+                          Trắc nghiệm • ĐA: {q.correctOption}
+                        </span>
+                      ) : (
+                        <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 font-bold text-amber-900">
+                          Tự luận ({q.maxScore}đ)
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>

@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 
 interface AiQuestion {
+  sectionTitle: string;
+  sectionPassage: string;
   questionType: "MCQ" | "ESSAY";
   maxScore: number;
   contentMarkdown: string;
@@ -124,6 +126,11 @@ export function AiExamImporter({
         const list: AiExamDraft[] = data.exams.map(
           (ex: Omit<AiExamDraft, "selected" | "maxAttempts">) => ({
             ...ex,
+            questions: ex.questions.map((q) => ({
+              ...q,
+              sectionTitle: q.sectionTitle ?? "",
+              sectionPassage: q.sectionPassage ?? "",
+            })),
             selected: true,
             maxAttempts: 3,
           })
@@ -384,6 +391,12 @@ export function AiExamImporter({
             {drafts.map((draft, idx) => {
               const mcqNum = draft.questions.filter((q) => q.questionType === "MCQ").length;
               const essayNum = draft.questions.filter((q) => q.questionType === "ESSAY").length;
+              const hasAnyPassage =
+                Boolean(draft.passageMarkdown) ||
+                draft.questions.some((q) => Boolean(q.sectionPassage?.trim()));
+              const sectionCount = new Set(
+                draft.questions.map((q) => (q.sectionTitle ?? "").trim()).filter(Boolean)
+              ).size;
 
               return (
                 <div
@@ -425,6 +438,11 @@ export function AiExamImporter({
                   </div>
 
                   <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-semibold">
+                    {sectionCount > 0 && (
+                      <span className="rounded-full bg-[#9B3B2E]/10 px-2.5 py-0.5 text-[#9B3B2E]">
+                        {sectionCount} phần riêng biệt
+                      </span>
+                    )}
                     {essayNum > 0 && (
                       <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-900">
                         {essayNum} câu Tự luận / Đọc hiểu
@@ -435,7 +453,7 @@ export function AiExamImporter({
                         {mcqNum} câu Trắc nghiệm
                       </span>
                     )}
-                    {draft.passageMarkdown && (
+                    {hasAnyPassage && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-[#F3ECE1] px-2.5 py-0.5 text-[#9B3B2E]">
                         <BookOpenText className="h-3 w-3" /> Có ngữ liệu đọc hiểu
                       </span>
@@ -448,23 +466,46 @@ export function AiExamImporter({
                     </p>
                   )}
 
-                  <ul className="mt-2.5 space-y-1 text-xs text-[#3A332C]">
-                    {draft.questions.map((q, qIdx) => (
-                      <li key={qIdx} className="flex items-start gap-2">
-                        <span className="shrink-0 font-bold text-[#9B3B2E]">
-                          Câu {qIdx + 1}:
-                        </span>
-                        <span className="line-clamp-2 min-w-0 flex-1 break-words">
-                          {q.contentMarkdown}{" "}
-                          <span className="text-[#6B635B]">({q.maxScore}đ)</span>
-                          {q.questionType === "MCQ" && q.correctOption && (
-                            <span className="ml-1 rounded bg-[#EDF5F2] px-1.5 py-0.5 font-bold text-[#2F5D50]">
-                              ĐA: {q.correctOption}
-                            </span>
+                  <ul className="mt-2.5 space-y-1.5 text-xs text-[#3A332C]">
+                    {draft.questions.map((q, qIdx) => {
+                      const prevSec =
+                        qIdx > 0 ? draft.questions[qIdx - 1].sectionTitle.trim() : "";
+                      const prevPassage =
+                        qIdx > 0 ? draft.questions[qIdx - 1].sectionPassage.trim() : "";
+                      const curSec = q.sectionTitle.trim();
+                      const curPassage = q.sectionPassage.trim();
+                      const showSectionHeader =
+                        (Boolean(curSec) && curSec !== prevSec) ||
+                        (Boolean(curPassage) && curPassage !== prevPassage);
+                      return (
+                        <li key={qIdx} className="space-y-1">
+                          {showSectionHeader && (
+                            <div className="mt-2 rounded-lg bg-[#FAF3E9] px-2.5 py-1 text-[11px] font-bold text-[#9B3B2E]">
+                              {curSec || "Ngữ liệu đọc hiểu"}
+                              {curPassage && (
+                                <p className="mt-0.5 line-clamp-2 font-normal text-[#544C44]">
+                                  Ngữ liệu: {curPassage}
+                                </p>
+                              )}
+                            </div>
                           )}
-                        </span>
-                      </li>
-                    ))}
+                          <div className="flex items-start gap-2">
+                            <span className="shrink-0 font-bold text-[#9B3B2E]">
+                              Câu {qIdx + 1}:
+                            </span>
+                            <span className="line-clamp-2 min-w-0 flex-1 break-words">
+                              {q.contentMarkdown}{" "}
+                              <span className="text-[#6B635B]">({q.maxScore}đ)</span>
+                              {q.questionType === "MCQ" && q.correctOption && (
+                                <span className="ml-1 rounded bg-[#EDF5F2] px-1.5 py-0.5 font-bold text-[#2F5D50]">
+                                  ĐA: {q.correctOption}
+                                </span>
+                              )}
+                            </span>
+                          </div>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
               );
