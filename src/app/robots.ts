@@ -7,7 +7,7 @@ function getBaseUrl(): string {
     (process.env.VERCEL_PROJECT_PRODUCTION_URL
       ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
       : "");
-  return raw ? raw.replace(/\/+$/, "") : "https://vkiu.vercel.app";
+  return raw ? raw.replace(/\/+$/, "") : "https://quizznv.vercel.app";
 }
 
 export default function robots(): MetadataRoute.Robots {

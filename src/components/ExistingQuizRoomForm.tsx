@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
-import { Loader2, Play, Shield, User } from "lucide-react";
+import { Crown, Loader2, Play, Shield, User } from "lucide-react";
 import { createGameRoom } from "@/app/quan-tri/actions";
 import { TEAM_PRESETS } from "@/lib/game";
 
-function SubmitRoomButton({ mode }: { mode: "CLASSIC" | "TEAM_BATTLE" }) {
+type QuizRoomMode = "CLASSIC" | "TEAM_BATTLE" | "MILLIONAIRE";
+
+function SubmitRoomButton({ mode }: { mode: QuizRoomMode }) {
   const { pending } = useFormStatus();
   return (
     <button
@@ -25,7 +27,9 @@ function SubmitRoomButton({ mode }: { mode: "CLASSIC" | "TEAM_BATTLE" }) {
           <span>
             {mode === "TEAM_BATTLE"
               ? "Mở phòng Đấu tổ & Sinh mã PIN"
-              : "Mở phòng & Sinh mã PIN 6 số"}
+              : mode === "MILLIONAIRE"
+                ? "Mở phòng Triệu phú & Sinh mã PIN"
+                : "Mở phòng & Sinh mã PIN 6 số"}
           </span>
         </>
       )}
@@ -45,7 +49,7 @@ export function ExistingQuizRoomForm({
 }: {
   quizzes: PlayableQuizOption[];
 }) {
-  const [mode, setMode] = useState<"CLASSIC" | "TEAM_BATTLE">("CLASSIC");
+  const [mode, setMode] = useState<QuizRoomMode>("CLASSIC");
   const [teamNames, setTeamNames] = useState(TEAM_PRESETS[0].names.join(", "));
 
   return (
@@ -91,63 +95,82 @@ export function ExistingQuizRoomForm({
         />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="min-w-0">
-          <label
-            htmlFor="room-seconds"
-            className="block text-xs font-semibold text-[#3A332C]"
-          >
-            Thời gian mỗi câu hỏi
-          </label>
-          <select
-            id="room-seconds"
-            name="secondsPerQuestion"
-            defaultValue="25"
-            className="mt-1.5 w-full min-w-0 max-w-full rounded-xl border border-[#D8CCB8] bg-[#FFFDF9] px-3 py-2.5 text-sm text-[#1C1917] focus:border-[#244F44] focus:outline-none"
-          >
-            <option value="15">15 giây (Tốc độ cao)</option>
-            <option value="20">20 giây (Nhanh)</option>
-            <option value="25">25 giây (Tiêu chuẩn)</option>
-            <option value="30">30 giây (Thoải mái)</option>
-            <option value="45">45 giây (Đọc hiểu dài)</option>
-            <option value="60">60 giây (Suy luận kỹ)</option>
-          </select>
-        </div>
+      <div className="min-w-0">
+        <label
+          htmlFor="room-seconds"
+          className="block text-xs font-semibold text-[#3A332C]"
+        >
+          Thời gian mỗi câu hỏi
+        </label>
+        <select
+          id="room-seconds"
+          name="secondsPerQuestion"
+          defaultValue="25"
+          className="mt-1.5 w-full min-w-0 max-w-full rounded-xl border border-[#D8CCB8] bg-[#FFFDF9] px-3 py-2.5 text-sm text-[#1C1917] focus:border-[#244F44] focus:outline-none"
+        >
+          <option value="15">15 giây (Tốc độ cao)</option>
+          <option value="20">20 giây (Nhanh)</option>
+          <option value="25">25 giây (Tiêu chuẩn)</option>
+          <option value="30">30 giây (Thoải mái)</option>
+          <option value="45">45 giây (Đọc hiểu dài)</option>
+          <option value="60">60 giây (Suy luận kỹ)</option>
+        </select>
+      </div>
 
-        <div className="min-w-0">
-          <span className="block text-xs font-semibold text-[#3A332C]">
-            Chế độ phòng chơi
-          </span>
-          <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              onClick={() => setMode("CLASSIC")}
-              aria-pressed={mode === "CLASSIC"}
-              className={`inline-flex min-h-[42px] items-center justify-center gap-1 rounded-xl border-2 px-2.5 text-xs font-bold transition-colors ${
-                mode === "CLASSIC"
-                  ? "border-[#8F2D22] bg-[#FAF2E8] text-[#8F2D22]"
-                  : "border-[#E5DCCB] bg-[#FFFDF9] text-[#57534E]"
-              }`}
-            >
-              <User className="h-3.5 w-3.5" />
-              <span>Cá nhân</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode("TEAM_BATTLE")}
-              aria-pressed={mode === "TEAM_BATTLE"}
-              className={`inline-flex min-h-[42px] items-center justify-center gap-1 rounded-xl border-2 px-2.5 text-xs font-bold transition-colors ${
-                mode === "TEAM_BATTLE"
-                  ? "border-[#244F44] bg-[#EDF5F2] text-[#244F44]"
-                  : "border-[#E5DCCB] bg-[#FFFDF9] text-[#57534E]"
-              }`}
-            >
-              <Shield className="h-3.5 w-3.5" />
-              <span>Đấu tổ</span>
-            </button>
-          </div>
+      <div className="min-w-0">
+        <span className="block text-xs font-semibold text-[#3A332C]">
+          Chế độ phòng chơi
+        </span>
+        <div className="mt-1.5 grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
+          <button
+            type="button"
+            onClick={() => setMode("CLASSIC")}
+            aria-pressed={mode === "CLASSIC"}
+            className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-2 px-3 py-2 text-xs font-bold transition-colors ${
+              mode === "CLASSIC"
+                ? "border-[#8F2D22] bg-[#FAF2E8] text-[#8F2D22]"
+                : "border-[#E5DCCB] bg-[#FFFDF9] text-[#57534E] hover:border-[#B8925A]"
+            }`}
+          >
+            <User className="h-3.5 w-3.5 shrink-0" />
+            <span>Cá nhân</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("TEAM_BATTLE")}
+            aria-pressed={mode === "TEAM_BATTLE"}
+            className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-2 px-3 py-2 text-xs font-bold transition-colors ${
+              mode === "TEAM_BATTLE"
+                ? "border-[#244F44] bg-[#EDF5F2] text-[#244F44]"
+                : "border-[#E5DCCB] bg-[#FFFDF9] text-[#57534E] hover:border-[#B8925A]"
+            }`}
+          >
+            <Shield className="h-3.5 w-3.5 shrink-0" />
+            <span>Đấu tổ</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("MILLIONAIRE")}
+            aria-pressed={mode === "MILLIONAIRE"}
+            className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-2 px-3 py-2 text-xs font-bold transition-colors ${
+              mode === "MILLIONAIRE"
+                ? "border-[#9A6B2F] bg-[#FAF5EA] text-[#7A5221]"
+                : "border-[#E5DCCB] bg-[#FFFDF9] text-[#57534E] hover:border-[#B8925A]"
+            }`}
+          >
+            <Crown className="h-3.5 w-3.5 shrink-0" />
+            <span>Triệu phú</span>
+          </button>
         </div>
       </div>
+
+      {mode === "MILLIONAIRE" && (
+        <div className="rounded-xl border border-[#D8BE8D] bg-[#FAF5EA] p-3 text-xs text-[#7A5221]">
+          <strong>Ai là Triệu phú Văn học:</strong> Cần đề có tối thiểu{" "}
+          <strong>5 câu MCQ</strong> (tối đa 15 bậc). Tự động bật Mốc an toàn và
+          3 quyền trợ giúp bảo vệ phía server (50:50, Hỏi cô AI, Vượt câu).
+        </div>
+      )}
 
       {mode === "TEAM_BATTLE" && (
         <div className="rounded-xl border border-[#244F44]/25 bg-[#F4F8F6] p-3.5">

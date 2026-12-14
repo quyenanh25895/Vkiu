@@ -6,6 +6,8 @@ import { Footer } from "@/components/Footer";
 import { PinEntryForm } from "@/components/PinEntryForm";
 import {
   BookOpen,
+  Crown,
+  Feather,
   Flame,
   Gamepad2,
   Layers,
@@ -79,8 +81,9 @@ export default async function PlayLobbyPage({
               </h1>
               <p className="mt-2 text-sm text-[#57534E]">
                 Nhập mã PIN 6 chữ số do giáo viên chiếu trên lớp — hệ thống tự nhận diện chế độ{" "}
-                <strong>Đấu trường Cá nhân</strong>, <strong>Đấu tổ / Chia đội</strong> hay{" "}
-                <strong>Ghép đôi Thần tốc</strong>.
+                <strong>Đấu trường Cá nhân</strong>, <strong>Đấu tổ</strong>,{" "}
+                <strong>Ghép đôi Thần tốc</strong>, <strong>Điền thơ / Nối vế</strong> hay{" "}
+                <strong>Ai là Triệu phú Văn học</strong>.
               </p>
             </div>
 
@@ -154,20 +157,54 @@ export default async function PlayLobbyPage({
             </p>
           </div>
 
-          <div className="editorial-card rounded-2xl p-4 sm:col-span-2 lg:col-span-1">
+          <div className="editorial-card rounded-2xl p-4">
             <div className="flex items-center justify-between gap-2">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#9A6B2F]/15 text-[#9A6B2F]">
                 <Trophy className="h-4 w-4" />
               </span>
               <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
-                Mới ra mắt
+                Đang hoạt động
               </span>
             </div>
             <h2 className="font-display mt-3 text-base font-bold text-[#1C1917]">
               Ghép đôi Thần tốc &amp; Flashcards
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
-              Đua tốc độ ghép cặp tác phẩm – tác giả tính giây theo mã PIN 6 số và tự lật thẻ 2 mặt ôn thi ngay bên dưới.
+              Đua tốc độ ghép cặp tác phẩm – tác giả tính giây theo mã PIN 6 số và tự luyện 4 chế độ ôn thi ngay bên dưới.
+            </p>
+          </div>
+
+          <div className="editorial-card rounded-2xl p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#244F44]/12 text-[#244F44]">
+                <Feather className="h-4 w-4" />
+              </span>
+              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                Mới ra mắt
+              </span>
+            </div>
+            <h2 className="font-display mt-3 text-base font-bold text-[#1C1917]">
+              Điền thơ / Nối vế câu văn
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
+              Chạm ghép từ vào chỗ trống để hoàn thiện nguyên văn câu thơ, câu danh ngôn và đọc ghi chú cảm thụ ngay sau mỗi câu.
+            </p>
+          </div>
+
+          <div className="editorial-card rounded-2xl p-4 sm:col-span-2 lg:col-span-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#9A6B2F]/15 text-[#9A6B2F]">
+                <Crown className="h-4 w-4" />
+              </span>
+              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                Mới ra mắt
+              </span>
+            </div>
+            <h2 className="font-display mt-3 text-base font-bold text-[#1C1917]">
+              Ai là Triệu phú Văn học
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
+              Ngồi ghế nóng leo thang 5–15 bậc điểm với Mốc an toàn và 3 quyền trợ giúp bảo vệ phía máy chủ: <strong>50:50</strong>, <strong>Hỏi cô AI</strong> (gợi ý tư duy không lộ đáp án) và <strong>Vượt câu an toàn</strong>.
             </p>
           </div>
         </section>

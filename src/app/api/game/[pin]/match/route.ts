@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { checkRateLimitAsync, getClientIp } from "@/lib/rate-limit";
 import { getRoomLeaderboard, normalizePinCode } from "@/lib/game";
 import {
   calculateMatchCardsScore,
@@ -51,7 +51,7 @@ export async function POST(
   }
 
   const ip = getClientIp(req);
-  const rate = checkRateLimit({
+  const rate = await checkRateLimitAsync({
     key: `game-match:${pinCode}:${ip}`,
     limit: 600,
     windowMs: 5 * 60 * 1000,

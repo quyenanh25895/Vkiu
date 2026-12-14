@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getActiveApiUser } from "@/lib/auth-guard";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimitAsync } from "@/lib/rate-limit";
 
 const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, "Vui lòng nhập mật khẩu hiện tại"),
@@ -19,7 +19,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Vui lòng đăng nhập" }, { status: 401 });
   }
 
-  const rate = checkRateLimit({
+  const rate = await checkRateLimitAsync({
     key: `pwd-change:${user.id}`,
     limit: 10,
     windowMs: 15 * 60 * 1000, // Tối đa 10 lần / 15 phút mỗi tài khoản

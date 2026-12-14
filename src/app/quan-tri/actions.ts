@@ -23,10 +23,16 @@ import {
 } from "@/lib/game";
 import {
   MAX_PAIR_DECK_ITEMS,
+  MAX_POEM_FILL_ITEMS,
   MIN_PAIR_DECK_ITEMS,
+  MIN_POEM_FILL_ITEMS,
   parsePairDeckItems,
+  parsePoemFillDeckItems,
   sanitizePairItems,
+  sanitizePoemFillItems,
 } from "@/lib/game-deck";
+import { MILLIONAIRE_MIN_QUESTIONS } from "@/lib/game-millionaire";
+import { invalidateCache } from "@/lib/cache";
 
 // ============ ZOD SCHEMAS ============
 
@@ -1511,7 +1517,7 @@ export async function updateQuizSettings(formData: FormData) {
 const createGameRoomSchema = z.object({
   quizId: z.string().trim().min(1),
   title: z.string().trim().max(180).optional().default(""),
-  mode: z.enum(["CLASSIC", "TEAM_BATTLE"]).default("CLASSIC"),
+  mode: z.enum(["CLASSIC", "TEAM_BATTLE", "MILLIONAIRE"]).default("CLASSIC"),
   teamNames: z.string().trim().max(300).optional().default(""),
   secondsPerQuestion: z.coerce.number().int().min(10).max(90).default(25),
 });
@@ -1554,6 +1560,12 @@ export async function createGameRoom(formData: FormData) {
   const playableCount = filterPlayableMcqQuestions(quiz.questions).length;
   if (playableCount === 0) {
     redirect("/quan-tri/game?error=no_mcq");
+  }
+  if (
+    parsed.data.mode === "MILLIONAIRE" &&
+    playableCount < MILLIONAIRE_MIN_QUESTIONS
+  ) {
+    redirect("/quan-tri/game?error=millionaire_min_5");
   }
 
   const configJson =
@@ -1603,6 +1615,7 @@ export async function toggleGameRoomStatus(formData: FormData) {
     data: { status: parsed.data.status },
   });
 
+  await invalidateCache(`game-room-state:${existing.pinCode}`);
   revalidatePath("/quan-tri/game");
   revalidatePath(`/quan-tri/game/${existing.pinCode}`);
   revalidatePath(`/choi/${existing.pinCode}`);
@@ -1630,6 +1643,7 @@ export async function deleteGameRoom(formData: FormData) {
 
   await prisma.gameRoom.delete({ where: { id: id.data } });
 
+  await invalidateCache(`game-room-state:${existing.pinCode}`);
   revalidatePath("/quan-tri/game");
   revalidatePath(`/quan-tri/game/${existing.pinCode}`);
   revalidatePath(`/choi/${existing.pinCode}`);
@@ -1848,6 +1862,7 @@ const createDeckRoomSchema = z.object({
   deckId: z.string().trim().min(1),
   title: z.string().trim().max(180).optional().default(""),
   pairCount: z.coerce.number().int().min(4).max(10).optional().default(8),
+  secondsPerQuestion: z.coerce.number().int().min(15).max(90).optional().default(30),
 });
 
 export async function createDeckGameRoom(formData: FormData) {
@@ -1857,6 +1872,7 @@ export async function createDeckGameRoom(formData: FormData) {
     deckId: formData.get("deckId"),
     title: formData.get("title") ?? "",
     pairCount: formData.get("pairCount") ?? 8,
+    secondsPerQuestion: formData.get("secondsPerQuestion") ?? 30,
   });
   if (!parsed.success) {
     redirect("/quan-tri/game?tab=decks&error=invalid");
@@ -1866,7 +1882,34 @@ export async function createDeckGameRoom(formData: FormData) {
     where: { id: parsed.data.deckId },
     select: { id: true, title: true, deckType: true, itemsJson: true },
   });
-  if (!deck || deck.deckType !== "PAIR") {
+  if (!deck) {
+    redirect("/quan-tri/game?tab=decks&error=not_found");
+  }
+
+  if (deck.deckType === "POEM_FILL") {
+    const poemItems = parsePoemFillDeckItems(deck.itemsJson);
+    if (poemItems.length < MIN_POEM_FILL_ITEMS) {
+      redirect("/quan-tri/game?tab=decks&error=too_few_poems");
+    }
+
+    const pinCode = await generateUniquePinCode();
+    await prisma.gameRoom.create({
+      data: {
+        pinCode,
+        mode: "POEM_FILL",
+        deckId: deck.id,
+        title: parsed.data.title || deck.title,
+        status: "OPEN",
+        secondsPerQuestion: parsed.data.secondsPerQuestion,
+        configJson: "{}",
+      },
+    });
+
+    revalidatePath("/quan-tri/game");
+    redirect(`/quan-tri/game/${pinCode}`);
+  }
+
+  if (deck.deckType !== "PAIR") {
     redirect("/quan-tri/game?tab=decks&error=not_found");
   }
 
@@ -1895,4 +1938,80 @@ export async function createDeckGameRoom(formData: FormData) {
 
   revalidatePath("/quan-tri/game");
   redirect(`/quan-tri/game/${pinCode}`);
+}
+
+function parsePoemItemsFromFormData(rawJson: FormDataEntryValue | null) {
+  if (typeof rawJson !== "string" || !rawJson.trim()) return [];
+  try {
+    const parsed = JSON.parse(rawJson);
+    if (!Array.isArray(parsed)) return [];
+    const candidates: Array<{
+      id?: string;
+      prompt: string;
+      template: string;
+      answers: string[];
+      distractors: string[];
+      explanation?: string;
+    }> = [];
+    for (const row of parsed) {
+      if (!row || typeof row !== "object") continue;
+      const obj = row as Record<string, unknown>;
+      candidates.push({
+        id: typeof obj.id === "string" ? obj.id : undefined,
+        prompt: typeof obj.prompt === "string" ? obj.prompt : "",
+        template: typeof obj.template === "string" ? obj.template : "",
+        answers: Array.isArray(obj.answers) ? obj.answers.map(String) : [],
+        distractors: Array.isArray(obj.distractors) ? obj.distractors.map(String) : [],
+        explanation: typeof obj.explanation === "string" ? obj.explanation : "",
+      });
+    }
+    return sanitizePoemFillItems(candidates);
+  } catch {
+    return [];
+  }
+}
+
+export async function createPoemFillDeck(formData: FormData) {
+  await requireTeacher();
+
+  const parsed = gameDeckMetaSchema.safeParse({
+    title: formData.get("title"),
+    targetGrade: formData.get("targetGrade") ?? "",
+    description: formData.get("description") ?? "",
+    isPublic: false,
+  });
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Thông tin bộ Điền thơ chưa hợp lệ.",
+    };
+  }
+
+  const items = parsePoemItemsFromFormData(formData.get("itemsJson"));
+  if (items.length < MIN_POEM_FILL_ITEMS) {
+    return {
+      ok: false,
+      error: `Bộ Điền thơ cần ít nhất ${MIN_POEM_FILL_ITEMS} câu hợp lệ (có chỗ trống ___ khớp số đáp án và ít nhất 1 từ nhiễu).`,
+    };
+  }
+  if (items.length > MAX_POEM_FILL_ITEMS) {
+    return { ok: false, error: `Bộ Điền thơ tối đa ${MAX_POEM_FILL_ITEMS} câu.` };
+  }
+
+  await prisma.gameDeck.create({
+    data: {
+      title: parsed.data.title,
+      deckType: "POEM_FILL",
+      targetGrade: parsed.data.targetGrade,
+      description: parsed.data.description,
+      isPublic: false,
+      itemsJson: JSON.stringify(items),
+    },
+  });
+
+  revalidatePath("/quan-tri/game");
+  return {
+    ok: true,
+    message: `Đã tạo bộ Điền thơ "${parsed.data.title}" (${items.length} câu)!`,
+  };
 }

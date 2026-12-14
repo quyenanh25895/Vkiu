@@ -1,7 +1,7 @@
 # Kế Hoạch Triển Khai: Hệ Sinh Thái 6 Trò Chơi Ngữ Văn (Trung Tâm Game `/choi` & `/quan-tri/game`)
 
 - **Chức năng**: Mở rộng Đấu trường Trắc nghiệm thành **Trung tâm Trò chơi Ngữ văn gồm 6 mẫu game** (Đấu tổ, Vòng quay gọi tên, Ghép đôi Thần tốc, Lật thẻ Flashcards, Điền thơ / Sắp xếp câu văn, Ai là Triệu phú Văn học).
-- **Trạng thái**: Đã hoàn thành **Giai đoạn 1, Giai đoạn 2 & Giai đoạn 4** (2026-12-08 — đã review chéo bảo mật & vượt qua `tsc --noEmit` + `next build`); còn chờ triển khai Giai đoạn 3 (Điền thơ & Triệu phú Văn học).
+- **Trạng thái**: **Đã hoàn thành 100% cả 4 Giai đoạn (6/6 Trò chơi Ngữ văn)** — đã review chéo bảo mật & vượt qua Unit Test, `tsc --noEmit` và `next build` (2026-12-14).
 - **Ngày lập**: 2026-12-05
 
 ---
@@ -173,16 +173,16 @@ flowchart TD
 ### Giai đoạn 3 — Điền Thơ (`POEM_FILL`) + Ai Là Triệu Phú Văn Học (`MILLIONAIRE`)
 > *Mục tiêu: Bổ sung 2 mẫu game đặc sắc nhất cho chiều sâu môn Ngữ văn và sự kịch tính.*
 
-- [ ] **3.1. Xây dựng Game Điền Thơ / Nối Vế Câu Văn (`POEM_FILL`)**:
-  - Mở rộng `generate-deck-ai/route.ts` hỗ trợ `deckType: "POEM_FILL"` (sinh 5–12 câu thơ/câu văn khuyết từ khóa + từ nhiễu hợp lý + lời giải ngắn).
+- [x] **3.1. Xây dựng Game Điền Thơ / Nối Vế Câu Văn (`POEM_FILL`)**:
+  - Mở rộng `generate-deck-ai/route.ts` hỗ trợ `deckType: "POEM_FILL"` (sinh 5–12 câu thơ/câu văn khuyết từ khóa + từ nhiễu hợp lý + lời giải ngắn) và thêm soạn tay trong `GameDeckManager.tsx` (`createPoemFillDeck`).
   - Mở rộng `join/route.ts` & `answer/route.ts` nhận `selectedWords: string[]`, chấm nguyên tử theo `currentIndex` + đồng hồ server + điểm tốc độ & Streak.
-  - Tạo `src/components/PoemFillArena.tsx` (hiển thị câu thơ với ô trống nổi bật, học sinh bấm mảnh từ để lắp vào/gỡ ra mượt trên điện thoại, hỗ trợ hoàn tác).
-- [ ] **3.2. Xây dựng Game Ai Là Triệu Phú Văn Học (`MILLIONAIRE`)**:
-  - Mở rộng `createGameRoom` hỗ trợ `mode: "MILLIONAIRE"` (kiểm tra đề có ít nhất 5 câu MCQ, hỗ trợ 10 hoặc 15 bậc thang điểm, mốc an toàn tại câu 5 & 10).
-  - Tạo `POST /api/game/[pin]/lifeline/route.ts` xử lý 3 quyền trợ giúp bảo vệ phía Server (`50_50`, `ASK_AI` gọi Gemini không lộ đáp án, `SKIP` đổi/qua câu an toàn), lưu vết vào `metaJson.lifelines`.
+  - Tạo `src/components/PoemFillArena.tsx` (hiển thị câu thơ với ô trống nổi bật, học sinh bấm mảnh từ theo index để lắp vào/gỡ ra mượt trên điện thoại, hỗ trợ hoàn tác).
+- [x] **3.2. Xây dựng Game Ai Là Triệu Phú Văn Học (`MILLIONAIRE`)**:
+  - Mở rộng `createGameRoom` & `generate-ai/route.ts` hỗ trợ `mode: "MILLIONAIRE"` (kiểm tra đề có ít nhất 5 câu MCQ, tự động co giãn thang 5–15 bậc điểm, mốc an toàn tại câu 5 & 10 hoặc câu 3 cho bộ 5–9 câu).
+  - Tạo `POST /api/game/[pin]/lifeline/route.ts` xử lý 3 quyền trợ giúp bảo vệ phía Server (`50_50`, `ASK_AI` gọi Gemini có bộ lọc Unicode chống lộ đáp án + cache phòng 1 giờ, `SKIP` vượt câu an toàn chặn dùng ở câu cuối), lưu vết nguyên tử vào `metaJson.lifelines`.
   - Cập nhật `answer/route.ts` xử lý luật `MILLIONAIRE`: trả lời đúng leo bậc thang điểm, trả lời sai hoặc hết giờ dừng ngay (`finishedAt = now`) và chốt điểm mốc an toàn.
-  - Tạo `src/components/MillionaireArena.tsx` (thang bậc điểm bên cạnh / thanh gọn trên mobile, 3 nút quyền trợ giúp có trạng thái đã dùng, hộp gợi ý của Cô AI, âm thanh kịch tính).
-- [ ] **3.3. Kiểm chứng Giai đoạn 3**: Chạy subagent review chéo (soi kỹ giới hạn quyền trợ giúp, không lộ đáp án trong prompt `ASK_AI`, không bypass 1 lần dùng bằng F5/race condition) + `npx tsc --noEmit` + `npm run build`.
+  - Tạo `src/components/MillionaireArena.tsx` (thang bậc điểm bên cạnh / gọn trên mobile, 3 nút quyền trợ giúp có trạng thái đã dùng, hộp gợi ý của Cô AI, âm thanh kịch tính).
+- [x] **3.3. Kiểm chứng Giai đoạn 3**: Chạy subagent review chéo độc lập (đã xử lý toàn bộ 3 Critical, 4 Important, 5 Minor) + Unit Test + `npx tsc --noEmit` + `npx next build` đạt 0 lỗi.
 
 ---
 

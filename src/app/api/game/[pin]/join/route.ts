@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getActiveApiUser } from "@/lib/auth-guard";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { checkRateLimitAsync, getClientIp } from "@/lib/rate-limit";
 import {
   filterPlayableMcqQuestions,
   generatePlayerToken,
@@ -18,11 +18,22 @@ import {
 import {
   createMatchBoardMeta,
   MIN_PAIR_DECK_ITEMS,
+  MIN_POEM_FILL_ITEMS,
   parseMatchRoomPairCount,
   parsePairDeckItems,
+  parsePoemFillDeckItems,
   parseStoredMatchMeta,
   toPublicMatchBoard,
+  toPublicPoemFillQuestion,
 } from "@/lib/game-deck";
+import {
+  createEmptyMillionaireMeta,
+  getMillionaireLadder,
+  MILLIONAIRE_MAX_QUESTIONS,
+  MILLIONAIRE_MIN_QUESTIONS,
+  parseMillionaireMeta,
+  toPublicMillionaireState,
+} from "@/lib/game-millionaire";
 
 export const dynamic = "force-dynamic";
 
@@ -69,7 +80,7 @@ export async function POST(
 
   // Chặn spam quét PIN / tạo lượt mới trước khi truy vấn DB (80 lượt / 5 phút / IP / phòng — an toàn Wi-Fi lớp học)
   if (!parsed.data.playerToken) {
-    const joinRate = checkRateLimit({
+    const joinRate = await checkRateLimitAsync({
       key: `game-join:${pinCode}:${ip}`,
       limit: 80,
       windowMs: 5 * 60 * 1000,
@@ -88,7 +99,7 @@ export async function POST(
     }
   } else {
     // Trần rộng cho reconnect / next question bằng token (chặn bot spam token giả vào DB)
-    const tokenRate = checkRateLimit({
+    const tokenRate = await checkRateLimitAsync({
       key: `game-token:${ip}`,
       limit: 400,
       windowMs: 5 * 60 * 1000,
@@ -231,7 +242,7 @@ export async function POST(
         );
       }
 
-      const fallbackJoinRate = checkRateLimit({
+      const fallbackJoinRate = await checkRateLimitAsync({
         key: `game-join:${pinCode}:${ip}`,
         limit: 80,
         windowMs: 5 * 60 * 1000,
@@ -318,15 +329,274 @@ export async function POST(
     );
   }
 
-  const playableQuestions = room.quiz
-    ? filterPlayableMcqQuestions(room.quiz.questions)
-    : [];
-  if (playableQuestions.length === 0) {
+  // ===== NHÁNH RIÊNG CHO CHẾ ĐỘ ĐIỀN THƠ / NỐI VẾ CÂU VĂN (POEM_FILL) =====
+  if (room.mode === "POEM_FILL") {
+    const poemItems = room.deck ? parsePoemFillDeckItems(room.deck.itemsJson) : [];
+    if (poemItems.length < MIN_POEM_FILL_ITEMS) {
+      return NextResponse.json(
+        { error: "Bộ Điền thơ của phòng này chưa đủ tối thiểu 3 câu hợp lệ." },
+        { status: 400 }
+      );
+    }
+
+    const secPerQ = room.secondsPerQuestion || 30;
+    const poemRoomPayload = {
+      id: room.id,
+      pinCode: room.pinCode,
+      mode: room.mode,
+      title: room.title,
+      status: room.status,
+      secondsPerQuestion: secPerQ,
+      totalQuestions: poemItems.length,
+      teams: [],
+    };
+
+    if (parsed.data.playerToken) {
+      const existing = await prisma.gameParticipant.findUnique({
+        where: { playerToken: parsed.data.playerToken },
+      });
+
+      if (existing && existing.roomId === room.id) {
+        let answersMap: Record<string, unknown> = {};
+        try {
+          answersMap = JSON.parse(existing.answersJson);
+        } catch {
+          answersMap = {};
+        }
+
+        let effectiveIndex = existing.currentIndex;
+        while (
+          effectiveIndex < poemItems.length &&
+          Object.prototype.hasOwnProperty.call(answersMap, poemItems[effectiveIndex].id)
+        ) {
+          effectiveIndex += 1;
+        }
+
+        const isFinished =
+          Boolean(existing.finishedAt) || effectiveIndex >= poemItems.length;
+
+        if (isFinished && !existing.finishedAt) {
+          await prisma.gameParticipant.updateMany({
+            where: { id: existing.id, finishedAt: null },
+            data: {
+              currentIndex: effectiveIndex,
+              questionStartedAt: null,
+              finishedAt: new Date(),
+            },
+          });
+        }
+
+        if (isFinished || room.status !== "OPEN") {
+          const leaderboard = await getRoomLeaderboard(room.id, 50, "POEM_FILL");
+          return NextResponse.json(
+            {
+              room: poemRoomPayload,
+              participant: {
+                id: existing.id,
+                playerToken: existing.playerToken,
+                nickname: existing.nickname,
+                avatar: existing.avatar,
+                teamName: "",
+                score: existing.score,
+                streak: existing.streak,
+                bestStreak: existing.bestStreak,
+                correctCount: existing.correctCount,
+                currentIndex: effectiveIndex,
+                finished: isFinished,
+              },
+              currentPoemQuestion: null,
+              remainingSeconds: 0,
+              roomClosed: room.status !== "OPEN" && !isFinished,
+              leaderboard,
+            },
+            { headers: { "Cache-Control": "no-store" } }
+          );
+        }
+
+        const now = new Date();
+        let startedAt = existing.questionStartedAt;
+        if (effectiveIndex !== existing.currentIndex) {
+          await prisma.gameParticipant.updateMany({
+            where: {
+              id: existing.id,
+              currentIndex: existing.currentIndex,
+              finishedAt: null,
+            },
+            data: { currentIndex: effectiveIndex, questionStartedAt: now },
+          });
+          startedAt = now;
+        } else if (!startedAt) {
+          const claimed = await prisma.gameParticipant.updateMany({
+            where: {
+              id: existing.id,
+              currentIndex: effectiveIndex,
+              questionStartedAt: null,
+            },
+            data: { questionStartedAt: now },
+          });
+          if (claimed.count > 0) {
+            startedAt = now;
+          } else {
+            const refreshed = await prisma.gameParticipant.findUnique({
+              where: { id: existing.id },
+              select: { questionStartedAt: true },
+            });
+            startedAt = refreshed?.questionStartedAt ?? now;
+          }
+        }
+
+        const elapsedSeconds = Math.floor(
+          Math.max(0, now.getTime() - startedAt.getTime()) / 1000
+        );
+        const remainingSeconds = Math.max(0, secPerQ - elapsedSeconds);
+
+        return NextResponse.json(
+          {
+            room: poemRoomPayload,
+            participant: {
+              id: existing.id,
+              playerToken: existing.playerToken,
+              nickname: existing.nickname,
+              avatar: existing.avatar,
+              teamName: "",
+              score: existing.score,
+              streak: existing.streak,
+              bestStreak: existing.bestStreak,
+              correctCount: existing.correctCount,
+              currentIndex: effectiveIndex,
+              finished: false,
+            },
+            currentPoemQuestion: toPublicPoemFillQuestion(
+              poemItems[effectiveIndex],
+              effectiveIndex,
+              poemItems.length
+            ),
+            remainingSeconds,
+            roomClosed: false,
+          },
+          { headers: { "Cache-Control": "no-store" } }
+        );
+      }
+
+      if (!parsed.data.nickname) {
+        return NextResponse.json(
+          { error: "Phiên chơi trước không còn tồn tại, vui lòng nhập tên để vào lại." },
+          { status: 404 }
+        );
+      }
+
+      const fallbackPoemRate = await checkRateLimitAsync({
+        key: `game-join:${pinCode}:${ip}`,
+        limit: 80,
+        windowMs: 5 * 60 * 1000,
+      });
+      if (!fallbackPoemRate.allowed) {
+        return NextResponse.json(
+          {
+            error:
+              "Có quá nhiều lượt tham gia mới từ mạng này trong thời gian ngắn. Vui lòng đợi vài giây rồi thử lại.",
+          },
+          {
+            status: 429,
+            headers: { "Retry-After": String(fallbackPoemRate.retryAfterSeconds) },
+          }
+        );
+      }
+    }
+
+    if (room.status !== "OPEN") {
+      return NextResponse.json(
+        { error: "Phòng chơi hiện đã đóng, không thể tham gia thêm." },
+        { status: 403 }
+      );
+    }
+
+    const nickname = sanitizeNickname(parsed.data.nickname ?? "");
+    if (nickname.length < 2 || nickname.length > 25) {
+      return NextResponse.json(
+        { error: "Tên hiển thị cần dài từ 2 đến 25 ký tự." },
+        { status: 400 }
+      );
+    }
+
+    const participantCount = await prisma.gameParticipant.count({
+      where: { roomId: room.id },
+    });
+    if (participantCount >= MAX_PARTICIPANTS_PER_ROOM) {
+      return NextResponse.json(
+        { error: `Phòng chơi đã đạt tối đa ${MAX_PARTICIPANTS_PER_ROOM} lượt tham gia.` },
+        { status: 429 }
+      );
+    }
+
+    const activeUser = await getActiveApiUser();
+    const avatar = sanitizeAvatar(parsed.data.avatar);
+    const now = new Date();
+
+    const participant = await prisma.gameParticipant.create({
+      data: {
+        roomId: room.id,
+        playerToken: generatePlayerToken(),
+        userId: activeUser?.id ?? null,
+        nickname,
+        avatar,
+        teamName: "",
+        currentIndex: 0,
+        questionStartedAt: now,
+      },
+    });
+
     return NextResponse.json(
-      { error: "Đề thi trong phòng này chưa có câu hỏi trắc nghiệm hợp lệ." },
+      {
+        room: poemRoomPayload,
+        participant: {
+          id: participant.id,
+          playerToken: participant.playerToken,
+          nickname: participant.nickname,
+          avatar: participant.avatar,
+          teamName: "",
+          score: 0,
+          streak: 0,
+          bestStreak: 0,
+          correctCount: 0,
+          currentIndex: 0,
+          finished: false,
+        },
+        currentPoemQuestion: toPublicPoemFillQuestion(
+          poemItems[0],
+          0,
+          poemItems.length
+        ),
+        remainingSeconds: secPerQ,
+        roomClosed: false,
+      },
+      { status: 201, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  const allMcq = room.quiz ? filterPlayableMcqQuestions(room.quiz.questions) : [];
+  const isMillionaire = room.mode === "MILLIONAIRE";
+  const playableQuestions = isMillionaire
+    ? allMcq.slice(0, MILLIONAIRE_MAX_QUESTIONS)
+    : allMcq;
+
+  if (
+    playableQuestions.length === 0 ||
+    (isMillionaire && playableQuestions.length < MILLIONAIRE_MIN_QUESTIONS)
+  ) {
+    return NextResponse.json(
+      {
+        error: isMillionaire
+          ? `Chế độ Ai là Triệu phú cần tối thiểu ${MILLIONAIRE_MIN_QUESTIONS} câu hỏi trắc nghiệm hợp lệ.`
+          : "Đề thi trong phòng này chưa có câu hỏi trắc nghiệm hợp lệ.",
+      },
       { status: 400 }
     );
   }
+
+  const millionaireLadder = isMillionaire
+    ? getMillionaireLadder(playableQuestions.length)
+    : [];
 
   const { teams } = parseRoomConfig(room.configJson);
 
@@ -408,6 +678,13 @@ export async function POST(
               finished: isFinished,
             },
             currentQuestion: null,
+            millionaireState: isMillionaire
+              ? toPublicMillionaireState(
+                  parseMillionaireMeta(existing.metaJson),
+                  millionaireLadder,
+                  null
+                )
+              : undefined,
             remainingSeconds: 0,
             roomClosed: room.status !== "OPEN" && !isFinished,
             leaderboard,
@@ -485,6 +762,13 @@ export async function POST(
             effectiveIndex,
             playableQuestions.length
           ),
+          millionaireState: isMillionaire
+            ? toPublicMillionaireState(
+                parseMillionaireMeta(existing.metaJson),
+                millionaireLadder,
+                q.id
+              )
+            : undefined,
           remainingSeconds,
           roomClosed: false,
         },
@@ -503,7 +787,7 @@ export async function POST(
 
   // Trường hợp 2: Tham gia mới (nếu client gửi token sai kèm nickname thì cũng tính vào hạn mức join mới)
   if (parsed.data.playerToken) {
-    const fallbackJoinRate = checkRateLimit({
+    const fallbackJoinRate = await checkRateLimitAsync({
       key: `game-join:${pinCode}:${ip}`,
       limit: 80,
       windowMs: 5 * 60 * 1000,
@@ -564,6 +848,10 @@ export async function POST(
   const avatar = sanitizeAvatar(parsed.data.avatar);
   const now = new Date();
 
+  const initialMillionaireMeta = isMillionaire
+    ? createEmptyMillionaireMeta()
+    : null;
+
   const participant = await prisma.gameParticipant.create({
     data: {
       roomId: room.id,
@@ -574,6 +862,9 @@ export async function POST(
       teamName: selectedTeamName,
       currentIndex: 0,
       questionStartedAt: now,
+      ...(initialMillionaireMeta
+        ? { metaJson: JSON.stringify(initialMillionaireMeta) }
+        : {}),
     },
   });
 
@@ -598,6 +889,14 @@ export async function POST(
         0,
         playableQuestions.length
       ),
+      millionaireState:
+        isMillionaire && initialMillionaireMeta
+          ? toPublicMillionaireState(
+              initialMillionaireMeta,
+              millionaireLadder,
+              playableQuestions[0].id
+            )
+          : undefined,
       remainingSeconds: room.secondsPerQuestion,
       roomClosed: false,
     },

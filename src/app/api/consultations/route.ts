@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { checkRateLimitAsync, getClientIp } from "@/lib/rate-limit";
 
 const consultationSchema = z.object({
   name: z.string().trim().min(2, "Vui lòng nhập họ tên (ít nhất 2 ký tự)").max(120),
@@ -19,7 +19,7 @@ const consultationSchema = z.object({
 export async function POST(req: Request) {
   try {
     const ip = getClientIp(req);
-    const limit = checkRateLimit({
+    const limit = await checkRateLimitAsync({
       key: `consult:${ip}`,
       limit: 5,
       windowMs: 10 * 60 * 1000, // Tối đa 5 lần / 10 phút mỗi IP

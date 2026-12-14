@@ -11,6 +11,7 @@ import {
   normalizeGeminiOptionLetter,
 } from "@/lib/gemini";
 import { generateUniquePinCode, normalizeTeamNames } from "@/lib/game";
+import { MILLIONAIRE_MIN_QUESTIONS } from "@/lib/game-millionaire";
 
 export const maxDuration = 60;
 
@@ -23,7 +24,7 @@ const requestSchema = z.object({
   difficulty: z.enum(["CO_BAN", "TRUNG_BINH", "NANG_CAO"]).optional().default("TRUNG_BINH"),
   questionCount: z.coerce.number().int().min(5).max(20).optional().default(10),
   secondsPerQuestion: z.coerce.number().int().min(10).max(90).optional().default(25),
-  mode: z.enum(["CLASSIC", "TEAM_BATTLE"]).optional().default("CLASSIC"),
+  mode: z.enum(["CLASSIC", "TEAM_BATTLE", "MILLIONAIRE"]).optional().default("CLASSIC"),
   teamNames: z.string().trim().max(300).optional().default(""),
   openRoomNow: z.boolean().optional().default(true),
 });
@@ -170,6 +171,17 @@ QUY TẮC BẮT BUỘC:
     }
 
     const questions = validated.data.questions.slice(0, questionCount);
+    if (
+      mode === "MILLIONAIRE" &&
+      questions.length < MILLIONAIRE_MIN_QUESTIONS
+    ) {
+      return NextResponse.json(
+        {
+          error: `Chế độ Ai là Triệu phú cần tối thiểu ${MILLIONAIRE_MIN_QUESTIONS} câu hỏi hợp lệ. Vui lòng thử tạo lại.`,
+        },
+        { status: 502 }
+      );
+    }
     const quizTitle = validated.data.title || `Đấu trường: ${topic}`;
     const quizDescription = validated.data.description
       ? `[Đấu trường Game] ${validated.data.description}`

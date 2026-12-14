@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Shield, Sparkles, User, Wand2 } from "lucide-react";
+import { Crown, Loader2, Shield, Sparkles, User, Wand2 } from "lucide-react";
 import { ALLOWED_SECONDS_PER_QUESTION, TEAM_PRESETS } from "@/lib/game";
 
 const SUGGESTED_TOPICS = [
@@ -22,7 +22,9 @@ export function AiGameGenerator() {
   >("TRUNG_BINH");
   const [questionCount, setQuestionCount] = useState(10);
   const [secondsPerQuestion, setSecondsPerQuestion] = useState(25);
-  const [mode, setMode] = useState<"CLASSIC" | "TEAM_BATTLE">("CLASSIC");
+  const [mode, setMode] = useState<"CLASSIC" | "TEAM_BATTLE" | "MILLIONAIRE">(
+    "CLASSIC"
+  );
   const [teamNames, setTeamNames] = useState(TEAM_PRESETS[0].names.join(", "));
   const [openRoomNow, setOpenRoomNow] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -103,7 +105,7 @@ export function AiGameGenerator() {
             AI tạo nhanh bộ câu hỏi Game
           </h2>
           <p className="mt-0.5 text-xs text-[#57534E]">
-            Nhập 1 chủ đề Ngữ văn — Gemini tự soạn câu trắc nghiệm có giải thích và mở phòng Cá nhân hoặc Đấu tổ ngay.
+            Nhập 1 chủ đề Ngữ văn — Gemini tự soạn câu trắc nghiệm có giải thích và mở phòng Cá nhân, Đấu tổ hoặc Ai là Triệu phú ngay.
           </p>
         </div>
       </div>
@@ -204,7 +206,10 @@ export function AiGameGenerator() {
               disabled={loading}
               className="mt-1 w-full min-w-0 max-w-full rounded-xl border border-[#D8CCB8] bg-[#FFFDF9] px-2.5 py-2 text-sm text-[#1C1917] focus:border-[#8F2D22] focus:outline-none"
             >
-              {[5, 8, 10, 12, 15, 20].map((n) => (
+              {(mode === "MILLIONAIRE"
+                ? [5, 8, 10, 12, 15]
+                : [5, 8, 10, 12, 15, 20]
+              ).map((n) => (
                 <option key={n} value={n}>
                   {n} câu
                 </option>
@@ -253,37 +258,62 @@ export function AiGameGenerator() {
               <span className="block text-xs font-semibold text-[#3A332C]">
                 Chế độ phòng chơi
               </span>
-              <div className="mt-1.5 grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
+              <div className="mt-1.5 grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
                 <button
                   type="button"
                   disabled={loading}
                   onClick={() => setMode("CLASSIC")}
                   aria-pressed={mode === "CLASSIC"}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-2 text-xs font-bold transition-colors ${
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl border-2 px-2.5 py-2 text-xs font-bold transition-colors ${
                     mode === "CLASSIC"
                       ? "border-[#8F2D22] bg-[#FAF2E8] text-[#8F2D22]"
                       : "border-[#E5DCCB] bg-[#FFFDF9] text-[#57534E] hover:border-[#B8925A]"
                   }`}
                 >
-                  <User className="h-3.5 w-3.5" />
-                  <span>Cá nhân (Classic)</span>
+                  <User className="h-3.5 w-3.5 shrink-0" />
+                  <span>Cá nhân</span>
                 </button>
                 <button
                   type="button"
                   disabled={loading}
                   onClick={() => setMode("TEAM_BATTLE")}
                   aria-pressed={mode === "TEAM_BATTLE"}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-2 text-xs font-bold transition-colors ${
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl border-2 px-2.5 py-2 text-xs font-bold transition-colors ${
                     mode === "TEAM_BATTLE"
                       ? "border-[#244F44] bg-[#EDF5F2] text-[#244F44]"
                       : "border-[#E5DCCB] bg-[#FFFDF9] text-[#57534E] hover:border-[#B8925A]"
                   }`}
                 >
-                  <Shield className="h-3.5 w-3.5" />
-                  <span>Đấu tổ / Chia đội</span>
+                  <Shield className="h-3.5 w-3.5 shrink-0" />
+                  <span>Đấu tổ</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => {
+                    setMode("MILLIONAIRE");
+                    if (questionCount > 15) setQuestionCount(15);
+                  }}
+                  aria-pressed={mode === "MILLIONAIRE"}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl border-2 px-2.5 py-2 text-xs font-bold transition-colors ${
+                    mode === "MILLIONAIRE"
+                      ? "border-[#9A6B2F] bg-[#FAF5EA] text-[#7A5221]"
+                      : "border-[#E5DCCB] bg-[#FFFDF9] text-[#57534E] hover:border-[#B8925A]"
+                  }`}
+                >
+                  <Crown className="h-3.5 w-3.5 shrink-0" />
+                  <span>Triệu phú</span>
                 </button>
               </div>
             </div>
+
+            {mode === "MILLIONAIRE" && (
+              <div className="rounded-xl border border-[#D8BE8D] bg-[#FAF5EA] p-3 text-xs text-[#7A5221]">
+                <strong>Ai là Triệu phú Văn học:</strong> Tự động dựng thang 5–15
+                bậc điểm, Mốc an toàn và 3 quyền trợ giúp (50:50, Hỏi cô AI,
+                Vượt câu an toàn).
+              </div>
+            )}
 
             {mode === "TEAM_BATTLE" && (
               <div className="rounded-xl border border-[#244F44]/25 bg-[#F4F8F6] p-3.5">

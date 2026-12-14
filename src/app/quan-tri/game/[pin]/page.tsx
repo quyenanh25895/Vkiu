@@ -12,7 +12,9 @@ import {
 import {
   parseMatchRoomPairCount,
   parsePairDeckItems,
+  parsePoemFillDeckItems,
 } from "@/lib/game-deck";
+import { MILLIONAIRE_MAX_QUESTIONS } from "@/lib/game-millionaire";
 import {
   deleteGameRoom,
   toggleGameRoomStatus,
@@ -75,18 +77,28 @@ export default async function AdminGameRoomDetailPage({
           parsePairDeckItems(room.deck.itemsJson).length
         )
       : 0;
+  const poemCount =
+    room.mode === "POEM_FILL" && room.deck
+      ? parsePoemFillDeckItems(room.deck.itemsJson).length
+      : 0;
 
-  const [totalQuestions, leaderboard, teamLeaderboard] = await Promise.all([
+  const [rawTotal, leaderboard, teamLeaderboard] = await Promise.all([
     room.mode === "MATCH_CARDS"
       ? Promise.resolve(matchPairCount)
-      : room.quizId
-        ? countPlayableMcqQuestions(room.quizId)
-        : Promise.resolve(0),
+      : room.mode === "POEM_FILL"
+        ? Promise.resolve(poemCount)
+        : room.quizId
+          ? countPlayableMcqQuestions(room.quizId)
+          : Promise.resolve(0),
     getRoomLeaderboard(room.id, 50, room.mode),
     room.mode === "TEAM_BATTLE"
       ? getRoomTeamLeaderboard(room.id, teams)
       : Promise.resolve([]),
   ]);
+  const totalQuestions =
+    room.mode === "MILLIONAIRE"
+      ? Math.min(rawTotal, MILLIONAIRE_MAX_QUESTIONS)
+      : rawTotal;
   const isOpen = room.status === "OPEN";
 
   return (

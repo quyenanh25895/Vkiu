@@ -7,6 +7,7 @@ import {
   BookOpen,
   ClipboardPaste,
   ExternalLink,
+  Feather,
   Globe,
   Layers,
   Lock,
@@ -20,6 +21,7 @@ import {
 import {
   createDeckGameRoom,
   createGameDeck,
+  createPoemFillDeck,
   deleteGameDeck,
   toggleGameDeckPublic,
   updateGameDeck,
@@ -29,8 +31,12 @@ import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
 import { useAdminToast } from "@/components/AdminToastProvider";
 import {
   ALLOWED_MATCH_PAIR_COUNTS,
+  ALLOWED_POEM_FILL_SECONDS,
+  countTemplateBlanks,
   MIN_PAIR_DECK_ITEMS,
+  MIN_POEM_FILL_ITEMS,
   type PairDeckItem,
+  type PoemFillItem,
 } from "@/lib/game-deck";
 
 export interface ManagedGameDeck {
@@ -41,6 +47,7 @@ export interface ManagedGameDeck {
   description: string;
   isPublic: boolean;
   items: PairDeckItem[];
+  poemItems?: PoemFillItem[];
   roomCount: number;
   createdAtIso: string;
 }
@@ -656,9 +663,208 @@ function DeckCardItem({ deck }: { deck: ManagedGameDeck }) {
   );
 }
 
+function PoemDeckCardItem({ deck }: { deck: ManagedGameDeck }) {
+  const poemItems = deck.poemItems ?? [];
+  const [secondsPerQuestion, setSecondsPerQuestion] = useState<number>(30);
+
+  return (
+    <div className="min-w-0 rounded-2xl border border-[#244F44]/25 bg-[#FFFDF9] p-4 shadow-xs sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#244F44]/12 px-2.5 py-0.5 text-[11px] font-bold text-[#244F44]">
+              <Feather className="h-3 w-3 shrink-0" />
+              Điền thơ / Nối vế ({poemItems.length} câu)
+            </span>
+            {deck.targetGrade && (
+              <span className="rounded-full bg-[#FAF5EA] px-2.5 py-0.5 text-[11px] font-bold text-[#8F2D22]">
+                Lớp {deck.targetGrade}
+              </span>
+            )}
+            {deck.roomCount > 0 && (
+              <span className="text-[11px] text-[#57534E]">
+                • Đã mở {deck.roomCount} phòng PIN
+              </span>
+            )}
+          </div>
+
+          <h3 className="font-display mt-2 break-words text-lg font-bold text-[#1C1917]">
+            {deck.title}
+          </h3>
+          {deck.description && (
+            <p className="mt-1 break-words text-xs text-[#57534E]">
+              {deck.description}
+            </p>
+          )}
+        </div>
+
+        <AdminActionForm
+          action={deleteGameDeck}
+          successMessage={`Đã xóa bộ Điền thơ "${deck.title}".`}
+          pendingMessage="Đang xóa..."
+        >
+          <input type="hidden" name="id" value={deck.id} />
+          <ConfirmSubmitButton
+            confirmMessage={`Xác nhận xóa bộ Điền thơ "${deck.title}"? Các phòng Điền thơ đang gắn với bộ này cũng sẽ bị xóa.`}
+            title="Xóa bộ Điền thơ"
+            className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </ConfirmSubmitButton>
+        </AdminActionForm>
+      </div>
+
+      {poemItems.length >= MIN_POEM_FILL_ITEMS && (
+        <AdminActionForm
+          action={createDeckGameRoom}
+          successMessage="Đã mở phòng Điền thơ / Nối vế!"
+          pendingMessage="Đang mở phòng Điền thơ & sinh mã PIN..."
+          className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#244F44]/20 bg-[#EDF5F2]/70 p-3"
+        >
+          <input type="hidden" name="deckId" value={deck.id} />
+          <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
+            <span className="font-bold text-[#244F44]">
+              Mở phòng Điền thơ PIN:
+            </span>
+            <select
+              name="secondsPerQuestion"
+              value={secondsPerQuestion}
+              onChange={(e) => setSecondsPerQuestion(Number(e.target.value))}
+              className="rounded-lg border border-[#C7D9D3] bg-white px-2.5 py-1 text-xs font-semibold text-[#1C1917]"
+            >
+              {ALLOWED_POEM_FILL_SECONDS.map((s) => (
+                <option key={s} value={s}>
+                  {s} giây / câu
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <button
+            type="submit"
+            className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[#244F44] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1B3D34]"
+          >
+            <Play className="h-3.5 w-3.5" />
+            <span>Mở phòng Điền thơ &amp; Sinh PIN</span>
+          </button>
+        </AdminActionForm>
+      )}
+
+      {poemItems.length > 0 && (
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {poemItems.slice(0, 4).map((item) => (
+            <div
+              key={item.id}
+              className="min-w-0 rounded-xl border border-[#EFE7D8] bg-[#FAF6EE]/60 px-3 py-2 text-xs"
+            >
+              <p className="truncate font-semibold text-[#57534E]">
+                {item.prompt}
+              </p>
+              <p className="mt-0.5 line-clamp-2 whitespace-pre-line font-medium text-[#1C1917]">
+                {item.template}
+              </p>
+              <p className="mt-1 truncate text-[11px] font-bold text-[#244F44]">
+                Đáp án: {item.answers.join(" • ")}
+              </p>
+            </div>
+          ))}
+          {poemItems.length > 4 && (
+            <div className="flex items-center justify-center rounded-xl border border-dashed border-[#D8CCB8] px-3 py-2 text-xs font-medium text-[#57534E]">
+              +{poemItems.length - 4} câu thơ khác...
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface EditablePoemRow {
+  id: string;
+  prompt: string;
+  template: string;
+  answersCsv: string;
+  distractorsCsv: string;
+  explanation: string;
+}
+
+function makeEmptyPoemRows(count = 3): EditablePoemRow[] {
+  return Array.from({ length: count }, (_, idx) => ({
+    id: `poem_${idx + 1}_${Date.now()}`,
+    prompt: "Điền từ còn thiếu vào câu thơ sau:",
+    template: "",
+    answersCsv: "",
+    distractorsCsv: "",
+    explanation: "",
+  }));
+}
+
 export function GameDeckManager({ decks }: { decks: ManagedGameDeck[] }) {
   const router = useRouter();
   const { notify } = useAdminToast();
+  const [poemTitle, setPoemTitle] = useState("");
+  const [poemGrade, setPoemGrade] = useState("");
+  const [poemDesc, setPoemDesc] = useState("");
+  const [poemRows, setPoemRows] = useState<EditablePoemRow[]>(() =>
+    makeEmptyPoemRows(3)
+  );
+  const [poemError, setPoemError] = useState<string | null>(null);
+  const [isPoemPending, startPoemTransition] = useTransition();
+
+  function handleCreatePoemDeck(e: React.FormEvent) {
+    e.preventDefault();
+    setPoemError(null);
+    const items = poemRows
+      .map((r, idx) => ({
+        id: `p${idx + 1}`,
+        prompt: r.prompt.trim(),
+        template: r.template.trim(),
+        answers: r.answersCsv
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+        distractors: r.distractorsCsv
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+        explanation: r.explanation.trim(),
+      }))
+      .filter(
+        (r) =>
+          r.prompt &&
+          countTemplateBlanks(r.template) > 0 &&
+          countTemplateBlanks(r.template) === r.answers.length &&
+          r.distractors.length > 0
+      );
+
+    if (items.length < MIN_POEM_FILL_ITEMS) {
+      setPoemError(
+        `Cần ít nhất ${MIN_POEM_FILL_ITEMS} câu thơ hợp lệ (mỗi câu có dấu ___ khớp số đáp án và ít nhất 1 từ gây nhiễu).`
+      );
+      return;
+    }
+
+    const fd = new FormData();
+    fd.set("title", poemTitle);
+    fd.set("targetGrade", poemGrade);
+    fd.set("description", poemDesc);
+    fd.set("itemsJson", JSON.stringify(items));
+
+    startPoemTransition(async () => {
+      const res = await createPoemFillDeck(fd);
+      if (res && !res.ok) {
+        setPoemError(res.error ?? "Không thể lưu bộ Điền thơ.");
+        notify({ type: "error", message: res.error ?? "Không thể lưu bộ Điền thơ." });
+      } else {
+        notify({ type: "success", message: res?.message ?? "Đã lưu bộ Điền thơ!" });
+        setPoemTitle("");
+        setPoemGrade("");
+        setPoemDesc("");
+        setPoemRows(makeEmptyPoemRows(3));
+        router.refresh();
+      }
+    });
+  }
   const [isPending, startTransition] = useTransition();
 
   const [title, setTitle] = useState("");
@@ -759,6 +965,212 @@ export function GameDeckManager({ decks }: { decks: ManagedGameDeck[] }) {
         </form>
       </details>
 
+      {/* Form soạn thủ công Bộ Điền thơ / Nối vế */}
+      <details className="editorial-card group min-w-0 rounded-2xl p-5 sm:p-6">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#9A6B2F] text-white shadow-xs">
+              <Feather className="h-5 w-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="font-display text-lg font-bold text-[#1C1917]">
+                Tự soạn Bộ câu Điền thơ / Nối vế thủ công
+              </h2>
+              <p className="mt-0.5 text-xs text-[#57534E]">
+                Dùng dấu <code>___</code> cho vị trí khuyết từ trong câu thơ/câu văn, điền đáp án và từ gây nhiễu ngăn cách bằng dấu phẩy.
+              </p>
+            </div>
+          </div>
+          <span className="shrink-0 rounded-full border border-[#9A6B2F]/35 bg-[#FAF5EA] px-3 py-1 text-xs font-bold text-[#7A5221]">
+            Soạn câu Điền thơ
+          </span>
+        </summary>
+
+        <form onSubmit={handleCreatePoemDeck} className="mt-5 space-y-4 border-t border-[#ECE3D3] pt-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="min-w-0 sm:col-span-2">
+              <label className="block text-xs font-semibold text-[#3A332C]">
+                Tên bộ câu Điền thơ *
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={160}
+                value={poemTitle}
+                onChange={(e) => setPoemTitle(e.target.value)}
+                placeholder="VD: Ôn thuộc thơ Tây Tiến – Quang Dũng"
+                className="mt-1 w-full min-w-0 rounded-xl border border-[#D8CCB8] bg-[#FFFDF9] px-3 py-2 text-sm text-[#1C1917] focus:border-[#244F44] focus:outline-none"
+              />
+            </div>
+            <div className="min-w-0">
+              <label className="block text-xs font-semibold text-[#3A332C]">
+                Khối lớp
+              </label>
+              <select
+                value={poemGrade}
+                onChange={(e) => setPoemGrade(e.target.value)}
+                className="mt-1 w-full min-w-0 max-w-full rounded-xl border border-[#D8CCB8] bg-[#FFFDF9] px-3 py-2 text-sm text-[#1C1917] focus:border-[#244F44] focus:outline-none"
+              >
+                <option value="">Chung</option>
+                {["6", "7", "8", "9", "10", "11", "12"].map((g) => (
+                  <option key={g} value={g}>
+                    Lớp {g}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <input
+            type="text"
+            maxLength={320}
+            value={poemDesc}
+            onChange={(e) => setPoemDesc(e.target.value)}
+            placeholder="Mô tả ngắn (tùy chọn)"
+            className="w-full min-w-0 rounded-xl border border-[#D8CCB8] bg-[#FFFDF9] px-3 py-2 text-sm text-[#1C1917] focus:border-[#244F44] focus:outline-none"
+          />
+
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-bold text-[#1C1917]">
+              Danh sách câu thơ (tối thiểu {MIN_POEM_FILL_ITEMS} câu)
+            </p>
+            <button
+              type="button"
+              disabled={poemRows.length >= 20}
+              onClick={() =>
+                setPoemRows((prev) => [
+                  ...prev,
+                  {
+                    id: `poem_${prev.length + 1}_${Date.now()}`,
+                    prompt: "Điền từ còn thiếu vào câu thơ sau:",
+                    template: "",
+                    answersCsv: "",
+                    distractorsCsv: "",
+                    explanation: "",
+                  },
+                ])
+              }
+              className="inline-flex items-center gap-1 rounded-lg border border-[#244F44]/30 bg-[#EDF5F2] px-2.5 py-1.5 text-xs font-semibold text-[#244F44]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Thêm câu thơ</span>
+            </button>
+          </div>
+
+          <div className="space-y-3">
+            {poemRows.map((row, idx) => (
+              <div
+                key={row.id}
+                className="space-y-2 rounded-xl border border-[#E5DCCB] bg-[#FAF6EE]/70 p-3"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase text-[#244F44]">
+                    Câu thơ #{idx + 1}
+                  </span>
+                  {poemRows.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPoemRows((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      className="rounded-md p-1 text-[#78716C] hover:bg-red-50 hover:text-red-600"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  value={row.prompt}
+                  onChange={(e) =>
+                    setPoemRows((prev) =>
+                      prev.map((r, i) =>
+                        i === idx ? { ...r, prompt: e.target.value } : r
+                      )
+                    )
+                  }
+                  placeholder="Yêu cầu (VD: Hoàn thiện câu thơ mở đầu bài Tây Tiến)"
+                  className="w-full rounded-lg border border-[#D8CCB8] bg-white px-2.5 py-1.5 text-xs"
+                />
+                <textarea
+                  rows={2}
+                  value={row.template}
+                  onChange={(e) =>
+                    setPoemRows((prev) =>
+                      prev.map((r, i) =>
+                        i === idx ? { ...r, template: e.target.value } : r
+                      )
+                    )
+                  }
+                  placeholder="Câu thơ có dấu ___ (VD: Sông Mã xa rồi ___ ơi! / Nhớ về rừng núi nhớ ___)"
+                  className="w-full rounded-lg border border-[#D8CCB8] bg-white px-2.5 py-1.5 text-xs"
+                />
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <input
+                    type="text"
+                    value={row.answersCsv}
+                    onChange={(e) =>
+                      setPoemRows((prev) =>
+                        prev.map((r, i) =>
+                          i === idx ? { ...r, answersCsv: e.target.value } : r
+                        )
+                      )
+                    }
+                    placeholder="Đáp án đúng theo thứ tự, cách nhau dấu phẩy (VD: Tây Tiến, chơi vơi)"
+                    className="w-full rounded-lg border border-[#D8CCB8] bg-white px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    type="text"
+                    value={row.distractorsCsv}
+                    onChange={(e) =>
+                      setPoemRows((prev) =>
+                        prev.map((r, i) =>
+                          i === idx
+                            ? { ...r, distractorsCsv: e.target.value }
+                            : r
+                        )
+                      )
+                    }
+                    placeholder="Từ gây nhiễu, cách nhau dấu phẩy (VD: Việt Bắc, xa xôi, mù khơi)"
+                    className="w-full rounded-lg border border-[#D8CCB8] bg-white px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+                <input
+                  type="text"
+                  value={row.explanation}
+                  onChange={(e) =>
+                    setPoemRows((prev) =>
+                      prev.map((r, i) =>
+                        i === idx ? { ...r, explanation: e.target.value } : r
+                      )
+                    )
+                  }
+                  placeholder="Ghi chú ý nghĩa / cảm thụ sau khi nộp (tùy chọn)"
+                  className="w-full rounded-lg border border-[#E5DCCB] bg-white px-2.5 py-1.5 text-xs"
+                />
+              </div>
+            ))}
+          </div>
+
+          {poemError && (
+            <p className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+              {poemError}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={isPoemPending}
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#9A6B2F] px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-[#7A5221] disabled:opacity-60 sm:w-auto"
+          >
+            <Save className="h-4 w-4" />
+            <span>
+              {isPoemPending ? "Đang lưu bộ Điền thơ..." : "Lưu Bộ Điền thơ vào Kho"}
+            </span>
+          </button>
+        </form>
+      </details>
+
       {/* Danh sách Kho Bộ Thẻ hiện có */}
       <div className="editorial-card min-w-0 rounded-2xl p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -790,9 +1202,13 @@ export function GameDeckManager({ decks }: { decks: ManagedGameDeck[] }) {
           </div>
         ) : (
           <div className="mt-4 space-y-4">
-            {decks.map((deck) => (
-              <DeckCardItem key={deck.id} deck={deck} />
-            ))}
+            {decks.map((deck) =>
+              deck.deckType === "POEM_FILL" ? (
+                <PoemDeckCardItem key={deck.id} deck={deck} />
+              ) : (
+                <DeckCardItem key={deck.id} deck={deck} />
+              )
+            )}
           </div>
         )}
       </div>

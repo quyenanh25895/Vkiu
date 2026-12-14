@@ -9,13 +9,21 @@ import {
   parseRoomConfig,
 } from "@/lib/game";
 import {
+  MIN_POEM_FILL_ITEMS,
   parseMatchRoomPairCount,
   parsePairDeckItems,
+  parsePoemFillDeckItems,
 } from "@/lib/game-deck";
+import {
+  MILLIONAIRE_MAX_QUESTIONS,
+  MILLIONAIRE_MIN_QUESTIONS,
+} from "@/lib/game-millionaire";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { GamePlayerArena } from "@/components/GamePlayerArena";
 import { MatchCardsArena } from "@/components/MatchCardsArena";
+import { PoemFillArena } from "@/components/PoemFillArena";
+import { MillionaireArena } from "@/components/MillionaireArena";
 
 export const dynamic = "force-dynamic";
 
@@ -92,6 +100,9 @@ export default async function PlayRoomPage({
 
   const { teams } = parseRoomConfig(room.configJson);
   const isMatchMode = room.mode === "MATCH_CARDS";
+  const isPoemMode = room.mode === "POEM_FILL";
+  const isMillionaireMode = room.mode === "MILLIONAIRE";
+
   const matchPairCount =
     isMatchMode && room.deck
       ? parseMatchRoomPairCount(
@@ -100,10 +111,15 @@ export default async function PlayRoomPage({
         )
       : 0;
 
-  const [totalQuestions, initialLeaderboard, initialTeamLeaderboard] =
+  const poemCount =
+    isPoemMode && room.deck
+      ? parsePoemFillDeckItems(room.deck.itemsJson).length
+      : 0;
+
+  const [rawMcqCount, initialLeaderboard, initialTeamLeaderboard] =
     await Promise.all([
-      isMatchMode
-        ? Promise.resolve(matchPairCount)
+      isMatchMode || isPoemMode
+        ? Promise.resolve(0)
         : room.quizId
           ? countPlayableMcqQuestions(room.quizId)
           : Promise.resolve(0),
@@ -113,19 +129,42 @@ export default async function PlayRoomPage({
         : Promise.resolve([]),
     ]);
 
+  const totalQuestions = isMatchMode
+    ? matchPairCount
+    : isPoemMode
+      ? poemCount
+      : isMillionaireMode
+        ? Math.min(rawMcqCount, MILLIONAIRE_MAX_QUESTIONS)
+        : rawMcqCount;
+
+  const isInsufficient =
+    totalQuestions === 0 ||
+    (isPoemMode && poemCount < MIN_POEM_FILL_ITEMS) ||
+    (isMillionaireMode && rawMcqCount < MILLIONAIRE_MIN_QUESTIONS);
+
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
-        {totalQuestions === 0 ? (
+        {isInsufficient ? (
           <div className="editorial-card mx-auto max-w-lg rounded-3xl p-8 text-center">
             <h1 className="font-display text-2xl font-bold text-[#1C1917]">
-              {isMatchMode ? "Phòng chưa đủ cặp thẻ" : "Phòng chưa có câu hỏi"}
+              {isMatchMode
+                ? "Phòng chưa đủ cặp thẻ"
+                : isPoemMode
+                  ? "Phòng chưa đủ câu thơ"
+                  : isMillionaireMode
+                    ? "Đề Triệu phú chưa đủ số câu"
+                    : "Phòng chưa có câu hỏi"}
             </h1>
             <p className="mt-2 text-sm text-[#57534E]">
               {isMatchMode
                 ? "Bộ thẻ của phòng này hiện chưa có đủ tối thiểu 4 cặp thẻ hợp lệ."
-                : "Đề thi của phòng này hiện chưa có câu hỏi trắc nghiệm hợp lệ."}
+                : isPoemMode
+                  ? `Bộ câu Điền thơ của phòng này cần tối thiểu ${MIN_POEM_FILL_ITEMS} câu hợp lệ.`
+                  : isMillionaireMode
+                    ? `Chế độ Ai là Triệu phú cần tối thiểu ${MILLIONAIRE_MIN_QUESTIONS} câu hỏi trắc nghiệm hợp lệ.`
+                    : "Đề thi của phòng này hiện chưa có câu hỏi trắc nghiệm hợp lệ."}
             </p>
             <Link
               href="/choi"
@@ -142,6 +181,28 @@ export default async function PlayRoomPage({
             roomStatus={room.status}
             totalPairs={totalQuestions}
             publicDeckId={room.deck?.isPublic ? room.deck.id : null}
+            defaultNickname={defaultNickname}
+            initialLeaderboard={initialLeaderboard}
+          />
+        ) : isPoemMode ? (
+          <PoemFillArena
+            key={room.pinCode}
+            pinCode={room.pinCode}
+            roomTitle={room.title}
+            roomStatus={room.status}
+            secondsPerQuestion={room.secondsPerQuestion}
+            totalQuestions={totalQuestions}
+            defaultNickname={defaultNickname}
+            initialLeaderboard={initialLeaderboard}
+          />
+        ) : isMillionaireMode ? (
+          <MillionaireArena
+            key={room.pinCode}
+            pinCode={room.pinCode}
+            roomTitle={room.title}
+            roomStatus={room.status}
+            secondsPerQuestion={room.secondsPerQuestion}
+            totalQuestions={totalQuestions}
             defaultNickname={defaultNickname}
             initialLeaderboard={initialLeaderboard}
           />

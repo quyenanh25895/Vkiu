@@ -1,10 +1,10 @@
+import { isUpstashConfigured, redisPipeline } from "@/lib/redis";
+
 /**
- * Bộ giới hạn tần suất (Rate Limiter) gọn nhẹ theo cửa sổ trượt (sliding window)
- * cho các API công khai & nhạy cảm ở Giai đoạn 1.
- *
- * Lưu ý kiến trúc: Chạy in-memory theo từng instance Vercel Serverless để chặn
- * spam cơ bản với 0 đồng chi phí hạ tầng; ở Giai đoạn 3 có thể thay lõi lưu trữ
- * bằng Upstash Redis mà không cần sửa chữ ký gọi hàm.
+ * Bộ giới hạn tần suất (Rate Limiter) 2 chế độ:
+ * - Khi có UPSTASH_REDIS_REST_URL & UPSTASH_REDIS_REST_TOKEN: dùng Upstash Redis phân tán xuyên mọi instance Vercel Serverless.
+ * - Khi chưa cấu hình Upstash: tự động fallback sang bộ nhớ trượt in-memory (0đ chi phí).
+ * - Hỗ trợ nhận đúng IP thực từ Cloudflare WAF (`cf-connecting-ip`) và Vercel Edge (`x-vercel-forwarded-for`).
  */
 
 interface RateLimitBucket {
@@ -33,7 +33,12 @@ function pruneStale(now: number) {
 }
 
 export function getClientIp(req: Request): string {
-  // Ưu tiên header đáng tin cậy từ Vercel Edge trước khi fallback sang x-forwarded-for
+  // Chỉ tin header cf-connecting-ip khi đã bật Cloudflare Proxy thực sự (tránh spoofing header trên Vercel trực tiếp)
+  if (process.env.TRUST_CLOUDFLARE_PROXY === "true") {
+    const cfIp = req.headers.get("cf-connecting-ip")?.trim();
+    if (cfIp) return cfIp.slice(0, 64);
+  }
+
   const vercelIp = req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
   if (vercelIp) return vercelIp.slice(0, 64);
 
@@ -46,11 +51,17 @@ export function getClientIp(req: Request): string {
   return "unknown";
 }
 
+export interface RateLimitResult {
+  allowed: boolean;
+  remaining: number;
+  retryAfterSeconds: number;
+}
+
 export function checkRateLimit(params: {
   key: string;
   limit: number;
   windowMs: number;
-}): { allowed: boolean; remaining: number; retryAfterSeconds: number } {
+}): RateLimitResult {
   const now = Date.now();
   pruneStale(now);
 
@@ -75,6 +86,55 @@ export function checkRateLimit(params: {
   return {
     allowed: true,
     remaining: Math.max(0, params.limit - recent.length),
+    retryAfterSeconds: 0,
+  };
+}
+
+/**
+ * Rate limiter phân tán dùng Upstash Redis (nguyên tử INCR + PEXPIRE NX + PTTL),
+ * tự động fallback sang `checkRateLimit` trong RAM nếu chưa bật Upstash hoặc Redis lỗi tạm thời.
+ */
+export async function checkRateLimitAsync(params: {
+  key: string;
+  limit: number;
+  windowMs: number;
+}): Promise<RateLimitResult> {
+  if (!isUpstashConfigured()) {
+    return checkRateLimit(params);
+  }
+
+  const redisKey = `rl:${params.key}`;
+  const res = await redisPipeline([
+    ["INCR", redisKey],
+    ["PEXPIRE", redisKey, params.windowMs, "NX"],
+    ["PTTL", redisKey],
+  ]);
+
+  const count = Number(res?.[0]?.result);
+  const pttl = Number(res?.[2]?.result);
+
+  if (!Number.isFinite(count) || count <= 0) {
+    // Fallback an toàn về RAM nếu Upstash timeout/lỗi
+    return checkRateLimit(params);
+  }
+
+  // Nếu key không có TTL do sự cố trước đó, đặt lại TTL để tránh kẹt vĩnh viễn
+  if (!Number.isFinite(pttl) || pttl < 0) {
+    void redisPipeline([["PEXPIRE", redisKey, params.windowMs]]);
+  }
+
+  if (count > params.limit) {
+    const retryAfterMs = Number.isFinite(pttl) && pttl > 0 ? pttl : params.windowMs;
+    return {
+      allowed: false,
+      remaining: 0,
+      retryAfterSeconds: Math.max(1, Math.ceil(retryAfterMs / 1000)),
+    };
+  }
+
+  return {
+    allowed: true,
+    remaining: Math.max(0, params.limit - count),
     retryAfterSeconds: 0,
   };
 }

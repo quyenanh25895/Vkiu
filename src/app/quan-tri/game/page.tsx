@@ -8,7 +8,9 @@ import {
 import {
   parseMatchRoomPairCount,
   parsePairDeckItems,
+  parsePoemFillDeckItems,
 } from "@/lib/game-deck";
+import { MILLIONAIRE_MAX_QUESTIONS } from "@/lib/game-millionaire";
 import {
   deleteGameRoom,
   toggleGameRoomStatus,
@@ -24,7 +26,9 @@ import {
 } from "@/components/GameDeckManager";
 import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
 import {
+  Crown,
   ExternalLink,
+  Feather,
   Gamepad2,
   Layers,
   Lock,
@@ -130,7 +134,7 @@ export default async function AdminGamePage({
     .filter((q) => q.mcqCount > 0);
 
   const managedDecks: ManagedGameDeck[] = decks
-    .filter((d) => d.deckType === "PAIR")
+    .filter((d) => d.deckType === "PAIR" || d.deckType === "POEM_FILL")
     .map((d) => ({
       id: d.id,
       title: d.title,
@@ -138,7 +142,9 @@ export default async function AdminGamePage({
       targetGrade: d.targetGrade,
       description: d.description,
       isPublic: d.isPublic,
-      items: parsePairDeckItems(d.itemsJson),
+      items: d.deckType === "PAIR" ? parsePairDeckItems(d.itemsJson) : [],
+      poemItems:
+        d.deckType === "POEM_FILL" ? parsePoemFillDeckItems(d.itemsJson) : [],
       roomCount: d._count.gameRooms,
       createdAtIso: d.createdAt.toISOString(),
     }));
@@ -154,7 +160,7 @@ export default async function AdminGamePage({
             Đấu trường &amp; Trò chơi Ngữ văn
           </h1>
           <p className="mt-1 text-sm text-[#57534E]">
-            Quản lý toàn bộ phòng chơi PIN 6 số (Cá nhân, Đấu tổ), Vòng quay gọi tên theo lớp và Kho Bộ Thẻ ôn thi.
+            Quản lý toàn bộ phòng chơi PIN 6 số (Cá nhân, Đấu tổ, Ai là Triệu phú, Ghép đôi, Điền thơ), Vòng quay gọi tên và Kho Bộ Thẻ ôn thi.
           </p>
         </div>
 
@@ -182,6 +188,11 @@ export default async function AdminGamePage({
               Bộ thẻ cần có ít nhất 4 cặp thẻ hợp lệ mới mở được phòng Ghép đôi Thần tốc.
             </div>
           )}
+          {error === "too_few_poems" && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              Bộ Điền thơ cần có ít nhất 3 câu thơ hợp lệ mới mở được phòng chơi.
+            </div>
+          )}
           {(error === "invalid" || error === "not_found") && (
             <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
               Không tìm thấy bộ thẻ hợp lệ để mở phòng Ghép đôi. Vui lòng thử lại.
@@ -196,6 +207,11 @@ export default async function AdminGamePage({
           {error === "no_mcq" && (
             <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               Đề vừa chọn chưa có câu hỏi Trắc nghiệm (MCQ) hợp lệ nên chưa thể mở phòng Game. Vui lòng chọn đề có ít nhất 1 câu trắc nghiệm hoặc dùng AI tạo nhanh bên dưới.
+            </div>
+          )}
+          {error === "millionaire_min_5" && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              Chế độ <strong>Ai là Triệu phú Văn học</strong> yêu cầu đề thi có tối thiểu <strong>5 câu trắc nghiệm (MCQ)</strong> hợp lệ.
             </div>
           )}
           {(error === "invalid" || error === "not_found") && (
@@ -220,7 +236,7 @@ export default async function AdminGamePage({
                     Mở phòng từ Đề sẵn có
                   </h2>
                   <p className="mt-0.5 text-xs text-[#57534E]">
-                    Chọn đề trắc nghiệm đã soạn trong kho đề để mở phòng <strong>Cá nhân</strong> hoặc <strong>Đấu tổ / Chia đội</strong>.
+                    Chọn đề trắc nghiệm đã soạn trong kho đề để mở phòng <strong>Cá nhân</strong>, <strong>Đấu tổ</strong> hoặc <strong>Ai là Triệu phú</strong>.
                   </p>
                 </div>
               </div>
@@ -260,6 +276,8 @@ export default async function AdminGamePage({
               <div className="mt-4 divide-y divide-[#ECE3D3]">
                 {rooms.map((room) => {
                   const isMatch = room.mode === "MATCH_CARDS";
+                  const isPoem = room.mode === "POEM_FILL";
+                  const isMillionaire = room.mode === "MILLIONAIRE";
                   const mcqCount = room.quiz
                     ? filterPlayableMcqQuestions(room.quiz.questions).length
                     : 0;
@@ -269,6 +287,10 @@ export default async function AdminGamePage({
                           room.configJson,
                           parsePairDeckItems(room.deck.itemsJson).length
                         )
+                      : 0;
+                  const poemCount =
+                    isPoem && room.deck
+                      ? parsePoemFillDeckItems(room.deck.itemsJson).length
                       : 0;
                   const isOpen = room.status === "OPEN";
                   const isTeam = room.mode === "TEAM_BATTLE";
@@ -284,13 +306,17 @@ export default async function AdminGamePage({
                           </span>
                           <span
                             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                              isTeam || isMatch
+                              isTeam || isMatch || isPoem
                                 ? "bg-[#244F44]/12 text-[#244F44]"
-                                : "bg-[#FAF5EA] text-[#8F2D22]"
+                                : isMillionaire
+                                  ? "bg-[#9A6B2F]/15 text-[#7A5221]"
+                                  : "bg-[#FAF5EA] text-[#8F2D22]"
                             }`}
                           >
                             {isTeam && <Shield className="h-3 w-3" />}
                             {isMatch && <Layers className="h-3 w-3" />}
+                            {isPoem && <Feather className="h-3 w-3" />}
+                            {isMillionaire && <Crown className="h-3 w-3" />}
                             {GAME_MODE_LABELS[room.mode] ?? room.mode}
                           </span>
                           <span
@@ -314,7 +340,11 @@ export default async function AdminGamePage({
                         <p className="text-xs text-[#57534E]">
                           {isMatch
                             ? `${pairCount} cặp thẻ • Phạt +3s/lần sai`
-                            : `${mcqCount} câu MCQ • ${room.secondsPerQuestion} giây/câu`}{" "}
+                            : isPoem
+                              ? `${poemCount} câu thơ • ${room.secondsPerQuestion} giây/câu`
+                              : isMillionaire
+                                ? `${Math.min(mcqCount, MILLIONAIRE_MAX_QUESTIONS)} bậc Triệu phú • ${room.secondsPerQuestion} giây/câu`
+                                : `${mcqCount} câu MCQ • ${room.secondsPerQuestion} giây/câu`}{" "}
                           • Tạo ngày {room.createdAt.toLocaleDateString("vi-VN")}
                         </p>
                       </div>

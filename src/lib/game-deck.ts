@@ -309,3 +309,172 @@ export function formatMatchDuration(ms: number): string {
   const remSec = totalSec - mins * 60;
   return `${mins}p ${remSec.toFixed(1).replace(".", ",")}s`;
 }
+
+// ============ ĐIỀN THƠ / NỐI VẾ CÂU VĂN (POEM_FILL) ============
+
+export const MIN_POEM_FILL_ITEMS = 3;
+export const MAX_POEM_FILL_ITEMS = 20;
+export const ALLOWED_POEM_FILL_SECONDS = [20, 25, 30, 45, 60] as const;
+
+export const poemFillItemSchema = z.object({
+  id: z.string().trim().min(1).max(40),
+  prompt: z.string().trim().min(3, "Yêu cầu câu hỏi tối thiểu 3 ký tự.").max(220),
+  template: z.string().trim().min(4, "Câu thơ khuyết không được để trống.").max(500),
+  answers: z.array(z.string().trim().min(1).max(80)).min(1).max(3),
+  distractors: z.array(z.string().trim().min(1).max(80)).min(1).max(6),
+  explanation: z.string().trim().max(400).optional().default(""),
+});
+
+export type PoemFillItem = z.infer<typeof poemFillItemSchema>;
+
+export interface PublicPoemFillQuestion {
+  id: string;
+  index: number;
+  total: number;
+  prompt: string;
+  template: string;
+  blankCount: number;
+  wordBank: string[];
+}
+
+export function countTemplateBlanks(template: string): number {
+  const matches = template.match(/_{2,}/g);
+  return matches ? matches.length : 0;
+}
+
+export function normalizeTemplateBlanks(template: string): string {
+  return template.replace(/_{2,}/g, "___");
+}
+
+export function sanitizePoemFillItems(
+  rawItems: Array<{
+    id?: string;
+    prompt: string;
+    template: string;
+    answers: string[];
+    distractors: string[];
+    explanation?: string;
+  }>
+): PoemFillItem[] {
+  const seenIds = new Set<string>();
+  const cleaned: PoemFillItem[] = [];
+
+  for (let i = 0; i < rawItems.length; i++) {
+    const raw = rawItems[i];
+    const prompt = raw.prompt.replace(/\s+/g, " ").trim().slice(0, 220);
+    const template = normalizeTemplateBlanks(
+      raw.template.replace(/\r\n/g, "\n").trim()
+    ).slice(0, 500);
+    const answers = (Array.isArray(raw.answers) ? raw.answers : [])
+      .map((a) => String(a).replace(/\s+/g, " ").trim().slice(0, 80))
+      .filter(Boolean)
+      .slice(0, 3);
+
+    const blankCount = countTemplateBlanks(template);
+    if (!prompt || blankCount === 0 || blankCount !== answers.length) {
+      continue;
+    }
+
+    const answerLowerSet = new Set(answers.map((a) => a.toLowerCase()));
+    const seenDistractors = new Set<string>();
+    const distractors = (Array.isArray(raw.distractors) ? raw.distractors : [])
+      .map((d) => String(d).replace(/\s+/g, " ").trim().slice(0, 80))
+      .filter((d) => {
+        if (!d) return false;
+        const low = d.toLowerCase();
+        if (answerLowerSet.has(low) || seenDistractors.has(low)) return false;
+        seenDistractors.add(low);
+        return true;
+      })
+      .slice(0, 6);
+
+    if (distractors.length === 0) continue;
+
+    const explanation = (raw.explanation ?? "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 400);
+
+    let id = (raw.id ?? "").trim().slice(0, 40);
+    if (!id || seenIds.has(id)) {
+      id = `f${i + 1}_${randomBytes(3).toString("hex")}`;
+    }
+    seenIds.add(id);
+
+    cleaned.push({
+      id,
+      prompt,
+      template,
+      answers,
+      distractors,
+      explanation,
+    });
+    if (cleaned.length >= MAX_POEM_FILL_ITEMS) break;
+  }
+
+  return cleaned;
+}
+
+export function parsePoemFillDeckItems(itemsJson: string): PoemFillItem[] {
+  try {
+    const parsed = JSON.parse(itemsJson);
+    if (!Array.isArray(parsed)) return [];
+    const candidates: Array<{
+      id?: string;
+      prompt: string;
+      template: string;
+      answers: string[];
+      distractors: string[];
+      explanation?: string;
+    }> = [];
+    for (let i = 0; i < parsed.length; i++) {
+      const c = parsed[i];
+      if (!c || typeof c !== "object") continue;
+      const obj = c as Record<string, unknown>;
+      candidates.push({
+        id: typeof obj.id === "string" ? obj.id : `f${i + 1}`,
+        prompt: typeof obj.prompt === "string" ? obj.prompt : "",
+        template: typeof obj.template === "string" ? obj.template : "",
+        answers: Array.isArray(obj.answers) ? obj.answers.map(String) : [],
+        distractors: Array.isArray(obj.distractors) ? obj.distractors.map(String) : [],
+        explanation: typeof obj.explanation === "string" ? obj.explanation : "",
+      });
+    }
+    return sanitizePoemFillItems(candidates);
+  } catch {
+    return [];
+  }
+}
+
+export function toPublicPoemFillQuestion(
+  item: PoemFillItem,
+  index: number,
+  total: number
+): PublicPoemFillQuestion {
+  return {
+    id: item.id,
+    index,
+    total,
+    prompt: item.prompt,
+    template: item.template,
+    blankCount: item.answers.length,
+    wordBank: cryptoShuffle([...item.answers, ...item.distractors]),
+  };
+}
+
+export function checkPoemFillAnswers(
+  selectedWords: string[],
+  correctAnswers: string[]
+): boolean {
+  if (selectedWords.length !== correctAnswers.length) return false;
+  return correctAnswers.every(
+    (ans, idx) =>
+      (selectedWords[idx] ?? "").replace(/\s+/g, " ").trim().toLowerCase() ===
+      ans.replace(/\s+/g, " ").trim().toLowerCase()
+  );
+}
+
+export function fillPoemTemplate(template: string, words: string[]): string {
+  let i = 0;
+  return template.replace(/_{2,}/g, () => words[i++] ?? "___");
+}

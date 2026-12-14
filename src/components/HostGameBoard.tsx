@@ -6,7 +6,9 @@ import QRCode from "qrcode";
 import {
   Check,
   Copy,
+  Crown,
   ExternalLink,
+  Feather,
   Flame,
   Layers,
   RefreshCw,
@@ -141,6 +143,8 @@ export function HostGameBoard({
   }
 
   const isMatchMode = mode === "MATCH_CARDS";
+  const isPoemMode = mode === "POEM_FILL";
+  const isMillionaireMode = mode === "MILLIONAIRE";
   const formattedPin = `${pinCode.slice(0, 3)} ${pinCode.slice(3)}`;
   const top3 = leaderboard.slice(0, 3);
   const maxTeamAvg = Math.max(
@@ -173,12 +177,18 @@ export function HostGameBoard({
               <span className="inline-flex items-center gap-1 rounded-full border border-[#B8925A]/60 bg-[#FAF5EA] px-3 py-1 text-xs font-bold text-[#8F2D22]">
                 {mode === "TEAM_BATTLE" && <Shield className="h-3.5 w-3.5" />}
                 {isMatchMode && <Layers className="h-3.5 w-3.5" />}
+                {isPoemMode && <Feather className="h-3.5 w-3.5" />}
+                {isMillionaireMode && <Crown className="h-3.5 w-3.5" />}
                 {GAME_MODE_LABELS[mode] ?? mode}
               </span>
               <span className="rounded-full border border-[#E2D7C5] bg-[#F7F1E5] px-3 py-1 text-xs font-semibold text-[#4A433C]">
                 {isMatchMode
                   ? `${questionTotal} cặp thẻ • Phạt +3s/lần sai`
-                  : `${questionTotal} câu • ${secondsPerQuestion} giây/câu`}
+                  : isPoemMode
+                    ? `${questionTotal} câu thơ • ${secondsPerQuestion} giây/câu`
+                    : isMillionaireMode
+                      ? `${questionTotal} bậc Triệu phú • ${secondsPerQuestion} giây/câu`
+                      : `${questionTotal} câu • ${secondsPerQuestion} giây/câu`}
               </span>
             </div>
 
@@ -528,7 +538,9 @@ export function HostGameBoard({
                           </div>
                           <span className="text-xs font-medium text-[#57534E] tabular-nums">
                             {p.finished
-                              ? "Hoàn thành"
+                              ? isMillionaireMode && p.currentIndex < questionTotal
+                                ? `Dừng ở câu ${p.currentIndex + 1}`
+                                : "Hoàn thành"
                               : `${p.currentIndex}/${questionTotal}`}
                           </span>
                         </div>
