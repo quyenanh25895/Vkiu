@@ -30,10 +30,8 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [teacher, settings] = await Promise.all([
-    requireTeacher(),
-    getSiteSettings(),
-  ]);
+  const teacher = await requireTeacher();
+  const settings = await getSiteSettings();
 
   return (
     <div className="flex min-h-screen flex-col">

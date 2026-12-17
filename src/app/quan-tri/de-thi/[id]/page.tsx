@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { requireTeacher } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import {
   importQuestionsCsv,
@@ -38,6 +39,7 @@ export default async function AdminQuizDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireTeacher();
   const { id } = await params;
 
   const [quiz, courses, classGroups, revealMode, shuffleSettings, initialRubric] =

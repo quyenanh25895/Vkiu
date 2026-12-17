@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireTeacher } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import { createQuiz, deleteQuiz } from "@/app/quan-tri/actions";
 import { AdminActionForm } from "@/components/AdminActionForm";
@@ -18,6 +19,8 @@ const EXAM_TYPE_LABELS: Record<string, string> = {
 };
 
 export default async function AdminQuizzesPage() {
+  await requireTeacher();
+
   const [courses, classGroups, quizzes] = await Promise.all([
     prisma.course.findMany({
       include: { classGroup: { select: { gradeLevel: true } } },

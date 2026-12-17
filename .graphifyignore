@@ -1,0 +1,2 @@
+# Exclude installed AI agent skills/rules from project knowledge graph
+.agents/

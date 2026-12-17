@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { requireTeacher } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import {
@@ -32,6 +33,7 @@ export default async function TeacherGradeAttemptPage({
 }: {
   params: Promise<{ attemptId: string }>;
 }) {
+  await requireTeacher();
   const { attemptId } = await params;
 
   const attempt = await prisma.quizAttempt.findUnique({

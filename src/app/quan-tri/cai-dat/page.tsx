@@ -1,3 +1,4 @@
+import { requireTeacher } from "@/lib/auth-guard";
 import { getSiteSettings } from "@/lib/site-settings";
 import { saveSiteSettings } from "@/app/quan-tri/actions";
 import { AdminActionForm } from "@/components/AdminActionForm";
@@ -7,6 +8,8 @@ import { KeyRound, Save, Settings } from "lucide-react";
 export const dynamic = "force-dynamic";
 
 export default async function AdminSettingsPage() {
+  await requireTeacher();
+
   const settings = await getSiteSettings();
 
   return (

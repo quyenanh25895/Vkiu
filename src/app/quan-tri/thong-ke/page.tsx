@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireTeacher } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import { BatchAiGradeButton } from "@/components/BatchAiGradeButton";
 import { getAttemptAiDraftKey } from "@/lib/ai-grading";
@@ -19,6 +20,7 @@ export default async function AdminStatsPage({
 }: {
   searchParams: Promise<{ quizId?: string }>;
 }) {
+  await requireTeacher();
   const { quizId } = await searchParams;
 
   // Chỉ tải danh sách rút gọn cho thanh tab chọn đề (không tải toàn bộ câu hỏi/bài làm của mọi đề)

@@ -35,5 +35,9 @@ next-env.d.ts
 # graphify local knowledge graph output
 graphify-out/
 
+# playwright test artifacts
+/test-results/
+/playwright-report/
+
 #keys Vercel
 /Key

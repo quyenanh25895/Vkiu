@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireTeacher } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import { formatDateTimeVN, formatScore, getQuizScaleMax } from "@/lib/utils";
 import { BookOpen, ClipboardCheck, ClipboardEdit, MessageSquare, Users } from "lucide-react";
@@ -6,6 +7,8 @@ import { BookOpen, ClipboardCheck, ClipboardEdit, MessageSquare, Users } from "l
 export const dynamic = "force-dynamic";
 
 export default async function AdminDashboardPage() {
+  await requireTeacher();
+
   const [
     studentCount,
     courseCount,

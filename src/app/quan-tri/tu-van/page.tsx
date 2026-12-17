@@ -1,3 +1,4 @@
+import { requireTeacher } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import {
   createAnnouncement,
@@ -12,6 +13,8 @@ import { Megaphone, MessageSquare, Plus, Trash2 } from "lucide-react";
 export const dynamic = "force-dynamic";
 
 export default async function AdminConsultationsPage() {
+  await requireTeacher();
+
   const [consultations, announcements] = await Promise.all([
     prisma.consultationRequest.findMany({ orderBy: { createdAt: "desc" } }),
     prisma.announcement.findMany({ orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }] }),

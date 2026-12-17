@@ -1,3 +1,4 @@
+import { requireTeacher } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import {
   createClassGroup,
@@ -15,6 +16,8 @@ import { KeyRound, Lock, Plus, Trash2, Unlock, UserPlus } from "lucide-react";
 export const dynamic = "force-dynamic";
 
 export default async function AdminStudentsPage() {
+  await requireTeacher();
+
   const [classGroups, students] = await Promise.all([
     prisma.classGroup.findMany({
       include: { _count: { select: { users: true } } },

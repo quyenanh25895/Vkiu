@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireTeacher } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import {
   createCourse,
@@ -34,6 +35,8 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function AdminCoursesPage() {
+  await requireTeacher();
+
   const [classGroups, courses, publicMaterials, settings] = await Promise.all([
     prisma.classGroup.findMany({ orderBy: { createdAt: "asc" } }),
     prisma.course.findMany({
