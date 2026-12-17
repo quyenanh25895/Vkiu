@@ -83,6 +83,19 @@ test.describe("TC-PUB / TC-AUTH / TC-SEC: Live E2E Smoke & Security Verification
     page.on("pageerror", (err) => pageErrors.push(err.message));
 
     await page.goto("/choi", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { name: "Phòng chơi đang mở" })).toBeVisible();
+    await expect(page.locator("#game-pin-input")).toBeVisible();
+
+    const openRoomLink = page.locator('a[href^="/choi/"]').filter({ hasText: /PIN \d{6}/ }).first();
+    if ((await openRoomLink.count()) > 0) {
+      const roomHref = await openRoomLink.getAttribute("href");
+      expect(roomHref).toMatch(/^\/choi\/\d{6}$/);
+      const roomRes = await page.goto(roomHref!, { waitUntil: "load" });
+      expect(roomRes?.status()).toBe(200);
+      await expect(page.locator("body")).toBeVisible();
+      await page.goto("/choi", { waitUntil: "networkidle" });
+    }
+
     const deckLink = page.locator('a[href^="/choi/the-nho/"]').first();
     if ((await deckLink.count()) > 0) {
       const href = await deckLink.getAttribute("href");
