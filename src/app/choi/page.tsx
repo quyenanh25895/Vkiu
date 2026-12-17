@@ -291,7 +291,7 @@ export default async function PlayLobbyPage({
           </div>
 
           {openRoomCards.length > 0 ? (
-            <div className="mt-5 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-4 divide-y divide-[#EFE7D8] overflow-hidden rounded-2xl border border-[#E5DCCB] bg-[#FFFDF9]">
               {openRoomCards.map((room) => {
                 const visual = MODE_VISUALS[room.mode] ?? MODE_VISUALS.CLASSIC;
                 const ModeIcon = visual.icon;
@@ -299,34 +299,32 @@ export default async function PlayLobbyPage({
                   <Link
                     key={room.id}
                     href={`/choi/${room.pinCode}`}
-                    className="group flex min-w-0 flex-col justify-between rounded-2xl border border-[#E5DCCB] bg-[#FFFDF9] p-4 transition-all hover:-translate-y-0.5 hover:border-[#8F2D22]/50 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8F2D22]/40"
+                    className="group flex min-w-0 flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-[#FAF6EE]/80 focus-visible:bg-[#FAF6EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#8F2D22]/40 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5"
                   >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-display break-words text-sm font-bold leading-snug text-[#1C1917] group-hover:text-[#8F2D22] sm:text-base">
+                          {room.title}
+                        </h3>
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${visual.badgeClass}`}
+                          className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${visual.badgeClass}`}
                         >
                           <ModeIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
                           {room.modeLabel}
                         </span>
                         {room.targetGrade && (
-                          <span className="rounded-full bg-[#FAF5EA] px-2 py-0.5 text-[11px] font-semibold text-[#8F2D22]">
+                          <span className="shrink-0 rounded-full bg-[#FAF5EA] px-2 py-0.5 text-[11px] font-semibold text-[#8F2D22]">
                             Lớp {room.targetGrade}
                           </span>
                         )}
                       </div>
 
-                      <h3 className="font-display mt-2.5 break-words text-base font-bold leading-snug text-[#1C1917] group-hover:text-[#8F2D22]">
-                        {room.title}
-                      </h3>
-
-                      {room.sourceTitle && (
-                        <p className="mt-1 line-clamp-1 break-words text-xs text-[#57534E]">
-                          {room.sourceTitle}
-                        </p>
-                      )}
-
-                      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#57534E]">
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#57534E]">
+                        {room.sourceTitle && (
+                          <span className="max-w-full truncate font-medium text-[#3A332C]">
+                            {room.sourceTitle}
+                          </span>
+                        )}
                         <span className="inline-flex items-center gap-1">
                           <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#244F44]" aria-hidden="true" />
                           {room.itemCount} {room.itemUnit}
@@ -344,13 +342,13 @@ export default async function PlayLobbyPage({
                       </div>
                     </div>
 
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#EFE7D8] pt-3">
-                      <span className="rounded-lg bg-[#FAF5EA] px-2.5 py-1 font-mono text-xs font-bold tracking-wider text-[#1C1917] tabular-nums">
+                    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 sm:flex-nowrap sm:justify-end">
+                      <span className="rounded-lg border border-[#E8DEC8] bg-[#FAF5EA] px-2.5 py-1.5 font-mono text-xs font-bold tracking-wider text-[#1C1917] tabular-nums">
                         PIN {room.pinCode}
                       </span>
-                      <span className="inline-flex min-h-[32px] items-center gap-1 text-xs font-bold text-[#8F2D22] group-hover:translate-x-0.5 transition-transform">
-                        Vào chơi ngay
-                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#8F2D22] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition-colors group-hover:bg-[#732219]">
+                        <span>Vào chơi</span>
+                        <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                       </span>
                     </div>
                   </Link>
